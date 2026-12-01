@@ -734,3 +734,39 @@ body {
   color: var(--dark);
   background: var(--white);
 }
+
+/* Event bulk actions and hidden events */
+.events-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 10px 16px;
+  margin-bottom: 14px;
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  position: sticky;
+  top: 64px;
+  z-index: 20;
+}
+.events-toolbar:empty { display: none; }
+.events-toolbar select {
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-size: 13px;
+  background: var(--white);
+}
+.bulk-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-left: auto; }
+.events-toolbar button:disabled { opacity: 0.5; cursor: not-allowed; }
+.item-card-select { width: 16px; height: 16px; margin-top: 4px; accent-color: var(--green); flex-shrink: 0; }
+.item-card--hidden { background: #F8FAFC; border-style: dashed; }
+.item-card--hidden .item-card-title { color: var(--muted-text); }
+.item-card-actions { flex-wrap: wrap; justify-content: flex-end; max-width: 300px; }
+.bulk-field { display: grid; grid-template-columns: 200px 1fr; gap: 12px; align-items: center; }
+.bulk-field :disabled { opacity: 0.5; }
+@media (max-width: 768px) {
+  .bulk-field { grid-template-columns: 1fr; gap: 4px; }
+}

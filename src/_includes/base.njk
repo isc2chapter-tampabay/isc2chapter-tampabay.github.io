@@ -26,7 +26,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Poppins:wght@600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/css/style.css?v=20261202">
+  <link rel="stylesheet" href="/css/style.css?v=20261203">
 </head>
 <body>
   <a href="#main-content" class="skip-link">Skip to main content</a>
@@ -69,11 +69,15 @@
               <input type="email" id="rsvp-email" name="email" autocomplete="email" required placeholder="jane@company.com">
             </div>
           </div>
-          <div class="native-field">
+          <div class="native-field rsvp-member-row">
             <label class="native-checkbox">
               <input type="checkbox" id="rsvp-is-member" name="isMember">
-              <span>I am an active ISC2 Tampa Bay Chapter member</span>
+              <span>I am an active ISC2 Tampa Bay Chapter member <span class="field-opt">(not required, but encouraged)</span></span>
             </label>
+            <a href="https://buy.stripe.com/bIY4ii2uM6Rn2jKeUV" target="_blank" rel="noopener" class="rsvp-join">
+              <img src="/images/join-qr.svg" alt="" width="104" height="104" class="rsvp-join-qr">
+              <span class="rsvp-join-note"><strong>Not a member yet?</strong> Scan or click the QR code to join now. $20/yr</span>
+            </a>
           </div>
           <div class="native-field">
             <label for="rsvp-isc2-id">ISC2 Member ID <span class="field-opt">(optional)</span></label>
@@ -146,9 +150,9 @@
       document.querySelectorAll('.animate-on-scroll').forEach(el => el.classList.add('visible'));
     }, 800);
   </script>
-  <script src="/js/dynamic.js?v=20261202"></script>
-  <script src="/js/ux-extras.js?v=20261202" defer></script>
-  <script src="/js/subscribe.js?v=20261202" defer></script>
+  <script src="/js/dynamic.js?v=20261203"></script>
+  <script src="/js/ux-extras.js?v=20261203" defer></script>
+  <script src="/js/subscribe.js?v=20261203" defer></script>
   <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" defer></script>
 </body>
 </html>

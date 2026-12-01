@@ -16,6 +16,9 @@ CREATE TABLE IF NOT EXISTS events (
   rsvp_enabled INTEGER NOT NULL DEFAULT 1,
   is_external INTEGER NOT NULL DEFAULT 0,
   host_org TEXT,
+  cost TEXT,
+  register_url TEXT,
+  hidden INTEGER NOT NULL DEFAULT 0,
   created_at TEXT DEFAULT (datetime('now')),
   updated_at TEXT DEFAULT (datetime('now'))
 );
@@ -49,6 +52,7 @@ CREATE TABLE IF NOT EXISTS sponsors (
   summary TEXT,
   url TEXT,
   is_annual INTEGER NOT NULL DEFAULT 0,
+  show_name INTEGER NOT NULL DEFAULT 0,
   created_at TEXT DEFAULT (datetime('now')),
   updated_at TEXT DEFAULT (datetime('now'))
 );

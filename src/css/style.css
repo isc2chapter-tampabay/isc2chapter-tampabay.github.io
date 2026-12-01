@@ -2226,7 +2226,7 @@ a.event-meta-link:hover {
 /* Event Sponsors inside Spotlight & Sponsorship page */
 .event-sponsors-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
   gap: 14px;
 }
 .event-sponsors-grid--page {
@@ -2234,7 +2234,10 @@ a.event-meta-link:hover {
 }
 .event-sponsor-card {
   display: flex;
+  flex-direction: column;
   align-items: center;
+  justify-content: center;
+  text-align: center;
   gap: 14px;
   padding: 14px 16px;
   background: var(--white);
@@ -2249,8 +2252,9 @@ a.event-meta-link:hover {
   justify-content: center;
 }
 .event-sponsor-logo {
-  width: 112px;
-  height: 54px;
+  width: 240px;
+  max-width: 100%;
+  height: 110px;
   object-fit: contain;
   flex-shrink: 0;
   background: var(--white);
@@ -2258,7 +2262,7 @@ a.event-meta-link:hover {
   border-radius: var(--radius-sm);
   border: 1px solid var(--border);
 }
-.event-sponsor-info { min-width: 0; flex: 1; }
+.event-sponsor-info { min-width: 0; max-width: 100%; }
 .event-sponsor-name {
   font-weight: 700;
   font-size: .95rem;
@@ -2562,9 +2566,9 @@ button.event-meta-cal:hover {
 }
 .event-extra-sponsor-chip:hover { color: var(--green); }
 .event-extra-sponsor-chip img {
-  height: 22px;
+  height: 48px;
   width: auto;
-  max-width: 70px;
+  max-width: 180px;
   object-fit: contain;
 }
 .event-past-resources {
@@ -3368,6 +3372,72 @@ button.event-meta-link:hover {
   accent-color: var(--green);
   flex-shrink: 0;
 }
+.cal-menu {
+  position: absolute;
+  z-index: 1400;
+  min-width: 220px;
+  padding: 6px;
+  background: var(--mag-surface);
+  border: 1px solid var(--mag-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-xl);
+}
+.cal-menu-item {
+  display: block;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--mag-ink);
+  font: inherit;
+  font-size: .88rem;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+.cal-menu-item:hover,
+.cal-menu-item:focus-visible {
+  background: var(--mag-border);
+  color: var(--mag-ink);
+}
+.rsvp-member-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.rsvp-member-row .native-checkbox { flex: 1; }
+.rsvp-join {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 0 0 270px;
+  padding: 10px;
+  border: 1px solid var(--mag-border);
+  border-radius: var(--radius-md);
+  color: var(--mag-ink);
+}
+.rsvp-join:hover { border-color: var(--green); color: var(--mag-ink); }
+.rsvp-join-qr {
+  width: 104px;
+  height: 104px;
+  flex-shrink: 0;
+  background: #FFFFFF;
+  border-radius: 4px;
+}
+.rsvp-join-note {
+  font-size: .82rem;
+  line-height: 1.4;
+}
+.rsvp-join-note strong { display: block; }
+@media (max-width: 560px) {
+  .rsvp-member-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .rsvp-join { flex: none; }
+}
 .native-form-actions {
   display: flex;
   align-items: center;
@@ -3485,6 +3555,57 @@ button.event-meta-cal--dark:hover {
   color: var(--navy);
   padding: 2px 10px;
   border-radius: 999px;
+}
+.more-events-note {
+  flex-basis: 100%;
+  width: 100%;
+  margin: 6px 0 0;
+  font-size: .78rem;
+  color: var(--mag-muted);
+}
+.event-cost-pill {
+  display: inline-block;
+  font-size: .72rem;
+  font-weight: 700;
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  white-space: normal;
+}
+.event-cost-pill--free { background: #2F6B1E; color: #FFFFFF; }
+.event-cost-pill--paid { background: #FEF3C7; color: #78350F; border-color: #F0C36D; }
+.event-cost-pill--unknown { background: #F1F5F9; color: #475569; border-color: #CBD5E1; }
+.external-event-logo-link { flex-shrink: 0; }
+.external-event-logo {
+  display: block;
+  flex-shrink: 0;
+  width: 132px;
+  height: 92px;
+  padding: 8px;
+  object-fit: contain;
+  background: #FFFFFF;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+.event-card--external .event-title a { color: inherit; }
+.event-card--external .event-title a:hover { text-decoration: underline; }
+.external-register-btn {
+  display: inline-block;
+  margin-top: 14px;
+  padding: 10px 20px;
+  border-radius: 999px;
+  background: #2F6B1E;
+  color: #FFFFFF;
+  font-size: .88rem;
+  font-weight: 600;
+}
+.external-register-btn:hover { background: #25561A; color: #FFFFFF; }
+[data-theme="dark"] a.external-register-btn,
+[data-theme="dark"] a.external-register-btn:hover { color: #FFFFFF; }
+@media (max-width: 768px) {
+  .event-card--external .event-card-top { flex-wrap: wrap; }
+  .event-card--external .event-date-group { min-width: 0; }
+  .event-card--external .event-details { flex: 1 1 100%; }
 }
 
 
@@ -4381,14 +4502,15 @@ body {
 .mag-sponsor-chip a:hover {
   color: var(--mag-accent);
 }
+.mag-sponsor-logo-link { display: inline-flex; }
 .mag-sponsor-logo {
-  height: 22px;
+  height: 64px;
   width: auto;
-  max-width: 72px;
+  max-width: 220px;
   object-fit: contain;
   background: #FFFFFF;
-  padding: 2px 5px;
-  border-radius: 4px;
+  padding: 8px 12px;
+  border-radius: 8px;
   border: 1px solid var(--mag-border);
 }
 

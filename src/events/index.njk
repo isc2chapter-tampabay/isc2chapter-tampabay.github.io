@@ -150,12 +150,12 @@ layout: base.njk
                             {% if sp.url %}
                               <a href="{{ sp.url }}" target="_blank" rel="noopener" class="event-extra-sponsor-chip">
                                 {% if sp.logo %}<img src="{{ sp.logo }}" alt="{{ sp.name }}">{% endif %}
-                                <span>{{ sp.name }}</span>
+                                {% if sp.show_name or not sp.logo %}<span>{{ sp.name }}</span>{% endif %}
                               </a>
                             {% else %}
                               <span class="event-extra-sponsor-chip">
                                 {% if sp.logo %}<img src="{{ sp.logo }}" alt="{{ sp.name }}">{% endif %}
-                                <span>{{ sp.name }}</span>
+                                {% if sp.show_name or not sp.logo %}<span>{{ sp.name }}</span>{% endif %}
                               </span>
                             {% endif %}
                           {% endfor %}
@@ -174,7 +174,7 @@ layout: base.njk
         <div class="community-events-block">
           <span class="section-label" style="display:block;text-align:center;margin-top:48px;">Sister Groups &amp; Partners</span>
           <h3 class="events-section-heading" style="margin-top:0;margin-bottom:8px;">Around the Tampa Bay Community</h3>
-          <p class="community-events-note">Events hosted by sister organizations and local security groups that we recommend checking out. These are not officially hosted by the ISC2 Tampa Bay Chapter.</p>
+          <p class="community-events-note">External events are listed for awareness only. A listing is not necessarily an endorsement, and hosts may or may not be affiliated with the ISC2 Tampa Bay Chapter. Please confirm dates, cost, and registration details with the host.</p>
 
           {% for event in communityUpcoming %}
             <div class="event-card event-card--external">
@@ -195,12 +195,21 @@ layout: base.njk
                   {% endif %}
                 </div>
 
+                {% if event.image %}
+                  {% if event.url %}
+                    <a href="{{ event.url }}" target="_blank" rel="noopener" class="external-event-logo-link"><img class="external-event-logo" src="{{ event.image }}" alt="{{ event.hostOrg or 'Host' }} logo" loading="lazy"></a>
+                  {% else %}
+                    <img class="external-event-logo" src="{{ event.image }}" alt="{{ event.hostOrg or 'Host' }} logo" loading="lazy">
+                  {% endif %}
+                {% endif %}
+
                 <div class="event-details">
                   <div class="external-event-badges">
+                    {% set c = event | eventCost %}<span class="event-cost-pill event-cost-pill--{{ c.kind }}">{{ c.label }}</span>
                     <span class="external-host-pill">Hosted by {{ event.hostOrg or "Community Partner" }}</span>
                     <span class="external-unofficial-pill">Community Event</span>
                   </div>
-                  <h3 class="event-title">{{ event.title }}</h3>
+                  <h3 class="event-title">{% if event.url %}<a href="{{ event.url }}" target="_blank" rel="noopener">{{ event.title }}</a>{% else %}{{ event.title }}{% endif %}</h3>
                   {% if event.description %}
                     <p class="event-description">{{ event.description }}</p>
                   {% endif %}
@@ -214,7 +223,7 @@ layout: base.njk
                       {{ event.location }}
                     </a>
                     {% if event.url %}
-                      <a href="{{ event.url }}" target="_blank" rel="noopener" class="event-meta-pill event-meta-link">Event Site ↗</a>
+                      <a href="{{ event.url }}" target="_blank" rel="noopener" class="event-meta-pill">Event Page ↗</a>
                     {% endif %}
                     <button type="button" class="event-meta-pill event-meta-cal event-meta-cal--dark js-add-to-cal"
                       data-title="[Community] {{ event.title }}"
@@ -223,10 +232,13 @@ layout: base.njk
                       data-start-time="{{ event.startTime }}"
                       data-end-time="{{ event.endTime }}"
                       data-location="{{ event.location }}"
-                      data-description="Hosted by {{ event.hostOrg or 'Community Partner' }} (not an official ISC2 Tampa Bay event). {{ event.description or '' }}">
+                      data-description="Hosted by {{ event.hostOrg or 'Community Partner' }} (not an official ISC2 Tampa Bay event). {{ event.description or '' }} Listed for awareness only; not necessarily an endorsement, and the host may or may not be affiliated with the ISC2 Tampa Bay Chapter.">
                       + Calendar
                     </button>
                   </div>
+                  {% if event.registerUrl or event.url %}
+                    <a href="{{ event.registerUrl or event.url }}" target="_blank" rel="noopener" class="external-register-btn">Register with External Host ↗</a>
+                  {% endif %}
                 </div>
               </div>
             </div>

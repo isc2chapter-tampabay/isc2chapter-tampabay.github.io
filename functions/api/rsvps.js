@@ -82,8 +82,8 @@ export async function onRequestPost(context) {
     return Response.json({ ok: false, error: "Bot check failed. Please try again." }, { status: 403 });
   }
 
-  // Ensure event exists
-  const ev = await DB.prepare("SELECT id, title FROM events WHERE id = ?").bind(eventId).first();
+  // Ensure event exists and is public
+  const ev = await DB.prepare("SELECT id, title FROM events WHERE id = ? AND hidden = 0").bind(eventId).first();
   if (!ev) {
     return Response.json({ ok: false, error: "Event not found." }, { status: 404 });
   }

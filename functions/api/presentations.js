@@ -17,16 +17,20 @@ export async function onRequestGet(context) {
   const { DB } = context.env;
   const url = new URL(context.request.url);
   const eventId = url.searchParams.get("event_id");
+  // ?all=1 (admin-only, enforced in _middleware.js) includes talks for hidden events
+  const visible = url.searchParams.get("all") === "1"
+    ? "1 = 1"
+    : "(event_id IS NULL OR event_id NOT IN (SELECT id FROM events WHERE hidden = 1))";
 
   let results;
   if (eventId) {
     const res = await DB.prepare(
-      "SELECT * FROM presentations WHERE event_id = ? ORDER BY sort_order ASC, created_at ASC"
+      `SELECT * FROM presentations WHERE event_id = ? AND ${visible} ORDER BY sort_order ASC, created_at ASC`
     ).bind(eventId).all();
     results = res.results;
   } else {
     const res = await DB.prepare(
-      "SELECT * FROM presentations ORDER BY date DESC, sort_order ASC"
+      `SELECT * FROM presentations WHERE ${visible} ORDER BY date DESC, sort_order ASC`
     ).all();
     results = res.results;
   }

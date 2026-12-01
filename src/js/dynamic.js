@@ -62,16 +62,31 @@
     if (!name) return 'TB';
     return String(name).trim().split(/\s+/).slice(0, 2).map((p) => p[0].toUpperCase()).join('');
   }
+  // Keep in sync with formatEventTime / eventCost in eleventy.config.js
   function formatEventTime(ev) {
-    const st = ev.startTime || ev.start_time || '';
-    const et = ev.endTime || ev.end_time || '';
+    const known = (t) => (/^\d/.test(t || '') ? t : '');
+    const st = known(ev.startTime || ev.start_time);
+    const et = known(ev.endTime || ev.end_time);
     const ed = ev.endDate || ev.end_date;
     if (ed) {
-      const sp = ev.date.split('-');
-      const ep = ed.split('-');
-      return `${MONTHS_TITLE[parseInt(sp[1], 10) - 1]} ${parseInt(sp[2], 10)} ${st} – ${MONTHS_TITLE[parseInt(ep[1], 10) - 1]} ${parseInt(ep[2], 10)} ${et}`;
+      const day = (d) => `${MONTHS_TITLE[parseInt(d.split('-')[1], 10) - 1]} ${parseInt(d.split('-')[2], 10)}`;
+      const range = `${`${day(ev.date)} ${st}`.trim()} – ${`${day(ed)} ${et}`.trim()}`;
+      return st || et ? range : `${range} · Times TBA`;
     }
-    return `${st} – ${et}`;
+    if (st && et) return `${st} – ${et}`;
+    return st ? `Starts ${st}` : 'Time TBA';
+  }
+
+  function eventCost(ev) {
+    const cost = (ev.cost || '').trim();
+    if (!cost) return { kind: 'unknown', label: 'Cost: check with host' };
+    return /^free\b/i.test(cost)
+      ? { kind: 'free', label: cost.replace(/^free/i, 'FREE') }
+      : { kind: 'paid', label: `Cost: ${cost}` };
+  }
+  function buildCostPill(ev) {
+    const cost = eventCost(ev);
+    return el('span', { className: `event-cost-pill event-cost-pill--${cost.kind}` }, cost.label);
   }
 
   function el(tag, attrs, ...children) {
@@ -128,12 +143,14 @@
     });
   }
 
-  // ── Add to Calendar (.ics export) ──
+  const TIME_RE = /^(\d{1,2})(?::(\d{2}))?\s*(AM|PM)$/i;
+
+  // ── Add to Calendar (web calendar links + .ics export) ──
   function parse12HourTime(timeStr) {
-    const m = String(timeStr || '').trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+    const m = String(timeStr || '').trim().match(TIME_RE);
     if (!m) return { hours: 10, minutes: 0 };
     let hours = parseInt(m[1], 10);
-    const minutes = parseInt(m[2], 10);
+    const minutes = parseInt(m[2] || '0', 10);
     const mer = m[3].toUpperCase();
     if (mer === 'PM' && hours !== 12) hours += 12;
     if (mer === 'AM' && hours === 12) hours = 0;
@@ -145,6 +162,15 @@
     const { hours, minutes } = parse12HourTime(timeStr);
     const pad = (n) => String(n).padStart(2, '0');
     return `${y}${mo}${d}T${pad(hours)}${pad(minutes)}00`;
+  }
+
+  // Events with unannounced times go on calendars as all-day rather than at a made-up hour
+  function isAllDay(data) {
+    return ![data.startTime, data.endTime].every((t) => TIME_RE.test(String(t || '').trim()));
+  }
+  function dayAfter(dateStr) {
+    const [y, m, d] = dateStr.split('-').map(Number);
+    return new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10);
   }
 
   function icsEscape(str) {
@@ -159,6 +185,7 @@
     if (!data.date || !data.title) return;
     const start = toIcsLocal(data.date, data.startTime);
     const end = toIcsLocal(data.endDate || data.date, data.endTime);
+    const allDay = isAllDay(data);
     const nowUtc = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
     const uid = `${data.date}-${data.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}@isc2chapter-tampabay.org`;
 
@@ -170,8 +197,8 @@
       'BEGIN:VEVENT',
       `UID:${uid}`,
       `DTSTAMP:${nowUtc}`,
-      `DTSTART;TZID=America/New_York:${start}`,
-      `DTEND;TZID=America/New_York:${end}`,
+      allDay ? `DTSTART;VALUE=DATE:${data.date.replace(/-/g, '')}` : `DTSTART;TZID=America/New_York:${start}`,
+      allDay ? `DTEND;VALUE=DATE:${dayAfter(data.endDate || data.date).replace(/-/g, '')}` : `DTEND;TZID=America/New_York:${end}`,
       `SUMMARY:${icsEscape(data.title)}`,
       `LOCATION:${icsEscape(data.location || '')}`,
       `DESCRIPTION:${icsEscape(data.description || '')}`,
@@ -190,20 +217,104 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
+  // Event times are always Eastern. Convert to a UTC Date so calendar links are right for visitors in any timezone.
+  function easternToUtc(dateStr, timeStr) {
+    const [y, mo, d] = dateStr.split('-').map(Number);
+    const { hours, minutes } = parse12HourTime(timeStr);
+    const wall = Date.UTC(y, mo - 1, d, hours, minutes);
+    const offsetAt = (ms) => {
+      const p = {};
+      new Intl.DateTimeFormat('en-US', {
+        timeZone: 'America/New_York', hourCycle: 'h23',
+        year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric'
+      }).formatToParts(new Date(ms)).forEach((part) => { p[part.type] = Number(part.value); });
+      return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute) - ms;
+    };
+    return new Date(wall - offsetAt(wall - offsetAt(wall)));
+  }
+
+  function calendarLinks(data) {
+    const start = easternToUtc(data.date, data.startTime);
+    let end = easternToUtc(data.endDate || data.date, data.endTime);
+    if (end <= start) end = new Date(start.getTime() + 60 * 60 * 1000);
+    const iso = (dt) => dt.toISOString().replace(/\.\d{3}Z$/, 'Z');
+    const compact = (dt) => iso(dt).replace(/[-:]/g, '');
+    const build = (base, params) => base + '?' + Object.entries(params)
+      .map(([k, v]) => k + '=' + encodeURIComponent(v || '')).join('&');
+    const allDay = isAllDay(data);
+    const lastDay = data.endDate || data.date;
+    const bare = (d) => d.replace(/-/g, '');
+    const outlook = {
+      path: '/calendar/action/compose', rru: 'addevent',
+      subject: data.title, startdt: allDay ? data.date : iso(start), enddt: allDay ? dayAfter(lastDay) : iso(end),
+      ...(allDay ? { allday: 'true' } : {}),
+      location: data.location, body: data.description
+    };
+    return [
+      ['Google Calendar', build('https://calendar.google.com/calendar/render', {
+        action: 'TEMPLATE', text: data.title, dates: allDay ? bare(data.date) + '/' + bare(dayAfter(lastDay)) : compact(start) + '/' + compact(end),
+        ctz: 'America/New_York', location: data.location, details: data.description
+      })],
+      ['Outlook.com', build('https://outlook.live.com/calendar/0/deeplink/compose', outlook)],
+      ['Microsoft 365', build('https://outlook.office.com/calendar/0/deeplink/compose', outlook)],
+      ['Yahoo Calendar', build('https://calendar.yahoo.com/', {
+        v: '60', title: data.title,
+        st: allDay ? bare(data.date) : compact(start), et: allDay ? bare(lastDay) : compact(end),
+        ...(allDay ? { dur: 'allday' } : {}),
+        in_loc: data.location, desc: data.description
+      })]
+    ];
+  }
+
   function initCalendarButtons() {
+    let menu = null;
+    let opener = null;
+
+    function closeMenu(restoreFocus) {
+      if (!menu) return;
+      menu.remove();
+      menu = null;
+      opener.setAttribute('aria-expanded', 'false');
+      if (restoreFocus) opener.focus();
+    }
+
+    function openMenu(btn) {
+      const data = { ...btn.dataset };
+      if (!data.date || !data.title) return;
+      opener = btn;
+      menu = el('div', { className: 'cal-menu', role: 'group', 'aria-label': 'Add to calendar' });
+      calendarLinks(data).forEach(([label, href]) => {
+        menu.appendChild(el('a', { href, target: '_blank', rel: 'noopener', className: 'cal-menu-item' }, label));
+      });
+      const ics = el('button', { type: 'button', className: 'cal-menu-item' }, 'Apple / Other (.ics file)');
+      ics.addEventListener('click', () => downloadIcs(data));
+      menu.appendChild(ics);
+      document.body.appendChild(menu);
+
+      const r = btn.getBoundingClientRect();
+      const left = Math.max(12, Math.min(r.left, document.documentElement.clientWidth - menu.offsetWidth - 12));
+      const below = r.bottom + 6;
+      const fits = below + menu.offsetHeight <= window.innerHeight || r.top < menu.offsetHeight + 6;
+      menu.style.left = left + window.scrollX + 'px';
+      menu.style.top = (fits ? below : r.top - menu.offsetHeight - 6) + window.scrollY + 'px';
+      btn.setAttribute('aria-expanded', 'true');
+      menu.firstElementChild.focus({ preventScroll: true });
+    }
+
     document.addEventListener('click', (e) => {
       const btn = e.target.closest('.js-add-to-cal');
-      if (!btn) return;
-      downloadIcs({
-        title: btn.dataset.title,
-        date: btn.dataset.date,
-        endDate: btn.dataset.endDate,
-        startTime: btn.dataset.startTime,
-        endTime: btn.dataset.endTime,
-        location: btn.dataset.location,
-        description: btn.dataset.description
-      });
+      const toggleOff = btn && menu && btn === opener;
+      const picked = menu && menu.contains(e.target) && e.target.closest('.cal-menu-item');
+      closeMenu(Boolean(picked));
+      if (btn && !toggleOff) openMenu(btn);
     });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeMenu(true);
+    });
+    document.addEventListener('focusin', (e) => {
+      if (menu && !menu.contains(e.target) && e.target !== opener) closeMenu(false);
+    });
+    window.addEventListener('resize', () => closeMenu(false));
   }
 
   // ── Built-In RSVP Modal ──
@@ -448,6 +559,11 @@
     );
   }
 
+  // Logos usually contain the company name, so text is opt-in per sponsor (always shown without a logo)
+  function showSponsorName(sp) {
+    return Boolean(sp.show_name) || !sp.logo;
+  }
+
   function buildSponsorCard(sp) {
     let logoNode = null;
     if (sp.logo) {
@@ -456,18 +572,22 @@
         ? el('a', { href: sp.url, target: '_blank', rel: 'noopener', className: 'event-sponsor-logo-link' }, img)
         : img;
     }
-    const nameNode = el('div', { className: 'event-sponsor-name' },
-      sp.url
-        ? el('a', { href: sp.url, target: '_blank', rel: 'noopener' }, sp.name + ' ↗')
-        : sp.name
-    );
+    const nameNode = showSponsorName(sp)
+      ? el('div', { className: 'event-sponsor-name' },
+          sp.url
+            ? el('a', { href: sp.url, target: '_blank', rel: 'noopener' }, sp.name + ' ↗')
+            : sp.name
+        )
+      : null;
 
     return el('div', { className: 'event-sponsor-card' },
       logoNode,
-      el('div', { className: 'event-sponsor-info' },
-        nameNode,
-        sp.summary ? el('p', { className: 'event-sponsor-summary' }, sp.summary) : null
-      )
+      nameNode || sp.summary
+        ? el('div', { className: 'event-sponsor-info' },
+            nameNode,
+            sp.summary ? el('p', { className: 'event-sponsor-summary' }, sp.summary) : null
+          )
+        : null
     );
   }
 
@@ -691,12 +811,17 @@
         if (featured.sponsors && featured.sponsors.length) {
           const spItems = el('div', { className: 'mag-sponsors-items' });
           featured.sponsors.forEach((sp) => {
+            const logo = sp.logo ? el('img', { src: sp.logo, alt: sp.name, className: 'mag-sponsor-logo' }) : null;
             spItems.appendChild(
               el('div', { className: 'mag-sponsor-chip' },
-                sp.logo ? el('img', { src: sp.logo, alt: sp.name, className: 'mag-sponsor-logo' }) : null,
-                sp.url
-                  ? el('a', { href: sp.url, target: '_blank', rel: 'noopener' }, sp.name + ' ↗')
-                  : el('span', null, sp.name)
+                logo && sp.url
+                  ? el('a', { href: sp.url, target: '_blank', rel: 'noopener', className: 'mag-sponsor-logo-link' }, logo)
+                  : logo,
+                !showSponsorName(sp)
+                  ? null
+                  : sp.url
+                    ? el('a', { href: sp.url, target: '_blank', rel: 'noopener' }, sp.name + ' ↗')
+                    : el('span', null, sp.name)
               )
             );
           });
@@ -725,13 +850,17 @@
                 el('span', { className: 'more-event-date' }, dateMonth(ev.date) + ' ' + dateDay(ev.date)),
                 isExt ? el('span', { className: 'more-event-host' }, hostOrg || 'Community') : null,
                 el('span', { className: 'more-event-title' }, ev.title),
+                isExt ? buildCostPill(ev) : null,
                 ev.url ? el('a', { href: ev.url, target: '_blank', rel: 'noopener', className: 'text-link' }, 'Details ↗') : null
               )
             );
           });
           moreContainer.replaceChildren(
             el('span', { className: 'more-events-label' }, 'More on the Radar'),
-            items
+            items,
+            externalUpcoming.length
+              ? el('p', { className: 'more-events-note' }, 'External listings are for awareness only and are not necessarily endorsements. Hosts may or may not be affiliated with our chapter.')
+              : ''
           );
         } else {
           moreSection.hidden = true;
@@ -805,7 +934,8 @@
             el('div', { className: 'newsroom-meta' },
               el('span', null, `${dateMonth(ev.date)} ${dateDay(ev.date)}`),
               el('span', null, '·'),
-              el('span', null, isExt ? (hostOrg || 'Sister Group') : 'Also Coming Up')
+              el('span', null, isExt ? (hostOrg || 'Sister Group') : 'Also Coming Up'),
+              isExt ? buildCostPill(ev) : null
             ),
             el('h3', { className: 'newsroom-title' },
               ev.url
@@ -1024,7 +1154,7 @@
         ev.sponsors.forEach((sp) => {
           const children = [
             sp.logo ? el('img', { src: sp.logo, alt: sp.name }) : null,
-            el('span', null, sp.name)
+            showSponsorName(sp) ? el('span', null, sp.name) : null
           ];
           spChips.appendChild(
             sp.url
@@ -1092,25 +1222,37 @@
         svgNode('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>'),
         ' ' + ev.location
       ),
-      ev.url ? el('a', { href: ev.url, target: '_blank', rel: 'noopener', className: 'event-meta-pill event-meta-link' }, 'Event Site ↗') : null,
+      ev.url ? el('a', { href: ev.url, target: '_blank', rel: 'noopener', className: 'event-meta-pill' }, 'Event Page ↗') : null,
       buildCalButton(
-        { ...ev, title: '[Community] ' + ev.title, description: `Hosted by ${hostOrg} (not an official ISC2 Tampa Bay event). ${ev.description || ''}` },
+        { ...ev, title: '[Community] ' + ev.title, description: `Hosted by ${hostOrg} (not an official ISC2 Tampa Bay event). ${ev.description || ''} Listed for awareness only; not necessarily an endorsement, and the host may or may not be affiliated with the ISC2 Tampa Bay Chapter.` },
         'event-meta-pill event-meta-cal event-meta-cal--dark',
         '+ Calendar'
       )
     );
 
+    const registerUrl = ev.register_url || ev.registerUrl || ev.url;
+    const logo = ev.image ? el('img', { className: 'external-event-logo', src: ev.image, alt: hostOrg + ' logo', loading: 'lazy' }) : null;
+
     return el('div', { className: 'event-card event-card--external' },
       el('div', { className: 'event-card-top' },
         dateGroup,
+        logo && ev.url
+          ? el('a', { href: ev.url, target: '_blank', rel: 'noopener', className: 'external-event-logo-link' }, logo)
+          : logo,
         el('div', { className: 'event-details' },
           el('div', { className: 'external-event-badges' },
+            buildCostPill(ev),
             el('span', { className: 'external-host-pill' }, 'Hosted by ' + hostOrg),
             el('span', { className: 'external-unofficial-pill' }, 'Community Event')
           ),
-          el('h3', { className: 'event-title' }, ev.title),
+          el('h3', { className: 'event-title' },
+            ev.url ? el('a', { href: ev.url, target: '_blank', rel: 'noopener' }, ev.title) : ev.title
+          ),
           ev.description ? el('p', { className: 'event-description' }, ev.description) : null,
-          meta
+          meta,
+          registerUrl
+            ? el('a', { href: registerUrl, target: '_blank', rel: 'noopener', className: 'external-register-btn' }, 'Register with External Host ↗')
+            : null
         )
       )
     );
@@ -1145,7 +1287,7 @@
         const block = el('div', { className: 'community-events-block' },
           el('span', { className: 'section-label', style: 'display:block;text-align:center;margin-top:48px;' }, 'Sister Groups & Partners'),
           el('h3', { className: 'events-section-heading', style: 'margin-top:0;margin-bottom:8px;' }, 'Around the Tampa Bay Community'),
-          el('p', { className: 'community-events-note' }, 'Events hosted by sister organizations and local security groups that we recommend checking out. These are not officially hosted by the ISC2 Tampa Bay Chapter.'),
+          el('p', { className: 'community-events-note' }, 'External events are listed for awareness only. A listing is not necessarily an endorsement, and hosts may or may not be affiliated with the ISC2 Tampa Bay Chapter. Please confirm dates, cost, and registration details with the host.'),
           ...communityUpcoming.map(buildExternalEventCard)
         );
         container.appendChild(block);

@@ -4,6 +4,8 @@ const API = '/api';
 
 // ── State ──
 let events = [];
+let eventFilter = 'all';
+const selectedEventIds = new Set();
 let presentations = [];
 let sponsors = [];
 let updates = [];
@@ -219,24 +221,199 @@ async function uploadFileRaw(input, prefix) {
 
 async function loadEvents() {
   try {
-    const res = await fetch(`${API}/events`);
+    const res = await fetch(`${API}/events?all=1`);
+    if (!res.ok) throw new Error('Load failed');
     events = await res.json();
+    const ids = new Set(events.map((e) => e.id));
+    selectedEventIds.forEach((id) => { if (!ids.has(id)) selectedEventIds.delete(id); });
     renderEvents();
   } catch {
     document.getElementById('events-list').textContent = 'Failed to load events.';
   }
 }
 
+function filteredEvents() {
+  if (eventFilter === 'hidden') return events.filter((e) => e.hidden);
+  if (eventFilter === 'visible') return events.filter((e) => !e.hidden);
+  return events;
+}
+
+function renderEventToolbar() {
+  const bar = document.getElementById('events-toolbar');
+  bar.replaceChildren();
+  if (!events.length) return;
+
+  const shown = filteredEvents();
+  const count = selectedEventIds.size;
+  const hiddenCount = events.filter((e) => e.hidden).length;
+
+  const filterSelect = el('select', { 'aria-label': 'Filter events by visibility' },
+    el('option', { value: 'all', selected: eventFilter === 'all' }, `All events (${events.length})`),
+    el('option', { value: 'visible', selected: eventFilter === 'visible' }, `Visible (${events.length - hiddenCount})`),
+    el('option', { value: 'hidden', selected: eventFilter === 'hidden' }, `Hidden (${hiddenCount})`)
+  );
+  filterSelect.addEventListener('change', () => {
+    eventFilter = filterSelect.value;
+    // Never leave events selected that are filtered out of view
+    const ids = new Set(filteredEvents().map((e) => e.id));
+    selectedEventIds.forEach((id) => { if (!ids.has(id)) selectedEventIds.delete(id); });
+    renderEvents();
+  });
+
+  const selectAll = el('input', { type: 'checkbox', checked: shown.length > 0 && count === shown.length });
+  selectAll.disabled = !shown.length;
+  selectAll.indeterminate = count > 0 && count < shown.length;
+  selectAll.addEventListener('change', () => {
+    selectedEventIds.clear();
+    if (selectAll.checked) shown.forEach((e) => selectedEventIds.add(e.id));
+    renderEvents();
+  });
+
+  const action = (label, onclick, className = 'btn-secondary btn-sm') => {
+    const btn = el('button', { type: 'button', className, onclick }, label);
+    btn.disabled = !count;
+    return btn;
+  };
+
+  bar.append(
+    el('label', { className: 'form-checkbox' }, selectAll, count ? `${count} selected` : 'Select all'),
+    filterSelect,
+    el('div', { className: 'bulk-actions' },
+      action('Hide', () => bulkSetHidden(true)),
+      action('Show on site', () => bulkSetHidden(false)),
+      action('Edit selected', showBulkEditForm, 'btn-primary btn-sm')
+    )
+  );
+}
+
+async function patchEvents(ids, changes) {
+  const res = await fetch(`${API}/events`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ids, changes })
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Error updating events');
+  return data.updated;
+}
+
+function eventCountLabel(n) {
+  return `${n} ${n === 1 ? 'event' : 'events'}`;
+}
+
+async function setEventsHidden(ids, hidden) {
+  try {
+    const n = await patchEvents(ids, { hidden });
+    toast(`${eventCountLabel(n)} ${hidden ? 'hidden' : 'now visible on the site'}`);
+    selectedEventIds.clear();
+    await loadEvents();
+  } catch (err) {
+    toast(err.message, true);
+  }
+}
+
+function bulkSetHidden(hidden) {
+  const ids = Array.from(selectedEventIds);
+  if (!hidden && !confirm(`Make ${eventCountLabel(ids.length)} visible on the public site?`)) return;
+  setEventsHidden(ids, hidden);
+}
+
+function showBulkEditForm() {
+  const ids = Array.from(selectedEventIds);
+  if (!ids.length) return;
+
+  const yesNo = (yes, no) => el('select', null, el('option', { value: 'true' }, yes), el('option', { value: 'false' }, no));
+  const text = (placeholder) => el('input', { type: 'text', placeholder });
+  const asBool = (v) => v === 'true';
+  const asOptional = (v) => v.trim() || null;
+  const asText = (v) => v.trim();
+
+  const fields = [
+    { key: 'hidden', label: 'Visibility', input: yesNo('Hidden', 'Visible on site'), read: asBool },
+    {
+      key: 'type',
+      label: 'Event type',
+      input: el('select', null,
+        el('option', { value: 'chapter' }, 'Chapter Meeting'),
+        el('option', { value: 'holiday' }, 'Holiday Meeting'),
+        el('option', { value: 'community' }, 'Community / Sister Group Event')
+      ),
+      read: asText
+    },
+    { key: 'is_external', label: 'External event', input: yesNo('Yes, hosted by another group', 'No, hosted by the chapter'), read: asBool },
+    { key: 'host_org', label: 'Hosting organization', input: text('Leave blank to clear'), read: asOptional },
+    { key: 'cost', label: 'Cost', input: text('e.g. Free, $50. Leave blank to clear'), read: asOptional },
+    { key: 'location', label: 'Location', input: text('Required'), read: asText },
+    { key: 'start_time', label: 'Start time', input: text('10:00 AM or TBA'), read: asText },
+    { key: 'end_time', label: 'End time', input: text('2:00 PM or TBA'), read: asText },
+    { key: 'cpe_credits', label: 'CPE credits', input: text('e.g. 4 CPEs. Leave blank to clear'), read: asOptional },
+    { key: 'parking_info', label: 'Venue and parking tip', input: text('Leave blank to clear'), read: asOptional },
+    { key: 'rsvp_enabled', label: 'Built-in RSVP form', input: yesNo('On', 'Off'), read: asBool }
+  ];
+
+  const rows = fields.map((f) => {
+    f.apply = el('input', { type: 'checkbox' });
+    f.input.disabled = true;
+    f.input.setAttribute('aria-label', f.label);
+    f.apply.addEventListener('change', () => { f.input.disabled = !f.apply.checked; });
+    return el('div', { className: 'bulk-field form-group' },
+      el('label', { className: 'form-checkbox' }, f.apply, f.label),
+      f.input
+    );
+  });
+
+  const submitBtn = el('button', { type: 'submit', className: 'btn-primary' }, `Apply to ${eventCountLabel(ids.length)}`);
+  const form = el('form', null,
+    el('p', { className: 'form-section-hint' }, 'Check the fields you want to change. Unchecked fields keep their current value on each event.'),
+    ...rows,
+    el('div', { className: 'form-actions' },
+      el('button', { type: 'button', className: 'btn-secondary', onclick: () => closeModal() }, 'Cancel'),
+      submitBtn
+    )
+  );
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const changes = {};
+    fields.filter((f) => f.apply.checked).forEach((f) => { changes[f.key] = f.read(f.input.value); });
+    if (!Object.keys(changes).length) {
+      toast('Check at least one field to change', true);
+      return;
+    }
+    submitBtn.disabled = true;
+    try {
+      const n = await patchEvents(ids, changes);
+      closeModal();
+      toast(`${eventCountLabel(n)} updated`);
+      selectedEventIds.clear();
+      await loadEvents();
+    } catch (err) {
+      toast(err.message, true);
+    } finally {
+      submitBtn.disabled = false;
+    }
+  });
+
+  openModal(`Edit ${eventCountLabel(ids.length)}`, form);
+}
+
 function renderEvents() {
   const list = document.getElementById('events-list');
   list.replaceChildren();
+  renderEventToolbar();
   if (!events.length) {
     list.appendChild(el('p', { className: 'loading' }, 'No events yet. Click "+ Add Event" to create one.'));
     return;
   }
 
-  const upcoming = events.filter((e) => isFutureDate(e.date)).sort((a, b) => a.date.localeCompare(b.date));
-  const past = events.filter((e) => !isFutureDate(e.date)).sort((a, b) => b.date.localeCompare(a.date));
+  const shown = filteredEvents();
+  if (!shown.length) {
+    list.appendChild(el('p', { className: 'loading' }, `No ${eventFilter} events.`));
+    return;
+  }
+
+  const upcoming = shown.filter((e) => isFutureDate(e.date)).sort((a, b) => a.date.localeCompare(b.date));
+  const past = shown.filter((e) => !isFutureDate(e.date)).sort((a, b) => b.date.localeCompare(a.date));
 
   const renderEventRow = (ev, isUpcoming) => {
     const presCount = (ev.presentations || []).length;
@@ -245,6 +422,7 @@ function renderEvents() {
     const slidesCount = (ev.presentations || []).filter((p) => p.slides || p.video).length;
 
     const pills = [
+      ev.hidden ? el('span', { className: 'badge badge--red' }, 'Hidden') : null,
       ev.is_external
         ? el('span', { className: 'badge badge--amber' }, ev.host_org ? `Sister Group · ${ev.host_org}` : 'External Community Event')
         : el('span', { className: isUpcoming ? 'badge badge--green' : 'badge badge--muted' }, ev.type),
@@ -260,7 +438,21 @@ function renderEvents() {
       pills.push(el('span', { className: 'badge badge--muted' }, 'Flyer attached'));
     }
 
-    return el('div', { className: isUpcoming ? 'item-card item-card--upcoming' : 'item-card' },
+    const selectCb = el('input', {
+      type: 'checkbox',
+      className: 'item-card-select',
+      checked: selectedEventIds.has(ev.id),
+      'aria-label': `Select ${ev.title}`
+    });
+    selectCb.addEventListener('change', () => {
+      if (selectCb.checked) selectedEventIds.add(ev.id);
+      else selectedEventIds.delete(ev.id);
+      renderEventToolbar();
+    });
+
+    const classes = ['item-card', isUpcoming && 'item-card--upcoming', ev.hidden && 'item-card--hidden'].filter(Boolean).join(' ');
+    return el('div', { className: classes },
+      selectCb,
       ev.image ? el('img', { className: 'item-card-thumb', src: ev.image, alt: ev.title }) : null,
       el('div', { className: 'item-card-info' },
         el('div', { className: 'item-card-title' }, ev.title),
@@ -274,6 +466,7 @@ function renderEvents() {
       el('div', { className: 'item-card-actions' },
         el('button', { className: 'btn-secondary btn-sm', onclick: () => showRsvpsModal(ev) }, `RSVPs (${rsvpCount})`),
         el('button', { className: 'btn-secondary btn-sm', onclick: () => showCopyPostModal(ev) }, 'Copy Post'),
+        el('button', { className: 'btn-secondary btn-sm', onclick: () => setEventsHidden([ev.id], !ev.hidden) }, ev.hidden ? 'Show' : 'Hide'),
         el('button', { className: 'btn-secondary', onclick: () => showEventForm(ev.id) }, 'Manage'),
         el('button', { className: 'btn-danger', onclick: () => deleteEvent(ev.id) }, 'Delete')
       )
@@ -306,26 +499,44 @@ function showEventForm(id) {
   const cpeInput = el('input', { name: 'cpeCredits', value: ev ? (ev.cpe_credits || '') : '4 CPEs', placeholder: 'e.g. 4 CPEs or 8 CPEs' });
   const parkingInput = el('input', { name: 'parkingInfo', value: ev?.parking_info || '', placeholder: 'e.g. Free parking at Stetson Law Center; doors open at 9:30 AM' });
   const rsvpEnabledCb = el('input', { type: 'checkbox', checked: ev ? ev.rsvp_enabled !== 0 : true });
+  const hiddenCb = el('input', { type: 'checkbox', checked: Boolean(ev?.hidden) });
   const autoPostUpdateCb = el('input', { type: 'checkbox', checked: !ev });
   const isExternalCb = el('input', { type: 'checkbox', checked: Boolean(ev?.is_external) });
   const hostOrgInput = el('input', { name: 'hostOrg', value: ev?.host_org || '', placeholder: 'e.g. OWASP Tampa, DC813, WiCyS Tampa Bay' });
+  const costInput = el('input', { name: 'cost', value: ev?.cost || '', placeholder: 'e.g. Free, $50, $749 to $999' });
+  const registerUrlInput = el('input', { name: 'registerUrl', type: 'url', value: ev?.register_url || '', placeholder: 'https://... (defaults to the External Event URL)' });
   const typeSelect = el('select', { name: 'type', required: true },
     el('option', { value: 'chapter', selected: ev?.type === 'chapter' || !ev }, 'Chapter Meeting'),
     el('option', { value: 'holiday', selected: ev?.type === 'holiday' }, 'Holiday Meeting'),
     el('option', { value: 'community', selected: ev?.type === 'community' }, 'Community / Sister Group Event')
   );
   const hostOrgGroup = formGroup('Hosting Organization (for external / sister group events)', hostOrgInput, 'Shown clearly as "Hosted by <Organization>" so visitors know it is not an official ISC2 Tampa Bay event.');
-  hostOrgGroup.style.display = isExternalCb.checked ? '' : 'none';
+  const externalFields = el('div', null,
+    hostOrgGroup,
+    formRow(
+      formGroup('Cost', costInput, 'Start with "Free" for the green FREE badge. Anything else shows as a paid badge. Blank shows "check with host".'),
+      formGroup('Registration URL (optional)', registerUrlInput, 'Used by the "Register with External Host" button.')
+    )
+  );
+  externalFields.style.display = isExternalCb.checked ? '' : 'none';
 
   isExternalCb.addEventListener('change', () => {
     const ext = isExternalCb.checked;
-    hostOrgGroup.style.display = ext ? '' : 'none';
+    externalFields.style.display = ext ? '' : 'none';
     if (ext) {
       typeSelect.value = 'community';
       rsvpEnabledCb.checked = false;
       if (cpeInput.value === '4 CPEs') cpeInput.value = '';
     }
   });
+  // Stubs only need a title and date; blank times and location are saved as TBA
+  const syncHiddenState = () => {
+    [startTimeInput, endTimeInput, locationInput].forEach((input) => { input.required = !hiddenCb.checked; });
+    if (hiddenCb.checked) autoPostUpdateCb.checked = false;
+    autoPostUpdateCb.disabled = hiddenCb.checked;
+  };
+  hiddenCb.addEventListener('change', syncHiddenState);
+  syncHiddenState();
   const flyerUpload = buildImageUploadField(ev?.image || '', 'events', true);
 
   // ── Inline Speakers & Resources Editor ──
@@ -502,6 +713,7 @@ function showEventForm(id) {
     const spSummary = el('textarea', { placeholder: '1–2 sentence sponsor summary (optional)' });
     const spLogo = buildImageUploadField('', 'sponsors', true, true);
     const spAnnual = el('input', { type: 'checkbox' });
+    const spShowName = el('input', { type: 'checkbox' });
     const saveSpBtn = el('button', {
       type: 'button',
       className: 'btn-primary btn-sm',
@@ -520,7 +732,8 @@ function showEventForm(id) {
               url: spUrl.value.trim() || null,
               summary: spSummary.value.trim() || null,
               logo: spLogo.getValue(),
-              isAnnual: spAnnual.checked
+              isAnnual: spAnnual.checked,
+              showName: spShowName.checked
             })
           });
           if (!res.ok) throw new Error('Failed');
@@ -545,6 +758,9 @@ function showEventForm(id) {
         formGroup('Website URL', spUrl)
       ),
       formGroup('Sponsor Logo', spLogo),
+      el('div', { className: 'form-group' },
+        el('label', { className: 'form-checkbox' }, spShowName, 'Show company name next to the logo (for logos without text)')
+      ),
       formGroup('Short Summary', spSummary),
       el('div', { className: 'form-group' },
         el('label', { className: 'form-checkbox' }, spAnnual, 'Also list as an Annual Chapter Sponsor')
@@ -568,6 +784,10 @@ function showEventForm(id) {
       el('div', { className: 'form-section-header' },
         el('span', { className: 'form-section-title' }, '1. Event Details')
       ),
+      el('div', { className: 'form-group' },
+        el('label', { className: 'form-checkbox' }, hiddenCb, 'Hidden (only visible here in admin)'),
+        el('div', { className: 'form-hint' }, 'Use for stubs and drafts. Only a title and date are needed; blank times and location are saved as TBA.')
+      ),
       formGroup('Event Title *', titleInput),
       formRow(
         formGroup('Start Date *', dateInput),
@@ -584,7 +804,7 @@ function showEventForm(id) {
       el('div', { className: 'form-group' },
         el('label', { className: 'form-checkbox' }, isExternalCb, 'External / Sister Group Event (not hosted by ISC2 Tampa Bay)')
       ),
-      hostOrgGroup,
+      externalFields,
       formGroup('Event Summary / Details', descInput),
       formRow(
         formGroup('CPE Credits Badge (optional)', cpeInput, 'e.g. 4 CPEs, 6 CPEs'),
@@ -669,9 +889,12 @@ function showEventForm(id) {
       cpeCredits: cpeInput.value.trim() || null,
       parkingInfo: parkingInput.value.trim() || null,
       rsvpEnabled: rsvpEnabledCb.checked,
+      hidden: hiddenCb.checked,
       autoPostUpdate: !id && autoPostUpdateCb.checked,
       isExternal: isExternalCb.checked,
       hostOrg: isExternalCb.checked ? (hostOrgInput.value.trim() || null) : null,
+      cost: isExternalCb.checked ? (costInput.value.trim() || null) : null,
+      registerUrl: isExternalCb.checked ? (registerUrlInput.value.trim() || null) : null,
       sponsorIds: Array.from(selectedSponsorIds),
       presentations: cleanedPresentations
     };
@@ -902,11 +1125,15 @@ function showSponsorForm(id) {
   const summaryInput = el('textarea', { placeholder: 'Short company description shown on event cards and sponsorship page' }, sp?.summary || '');
   const logoUpload = buildImageUploadField(sp?.logo || '', 'sponsors', true, true);
   const annualCb = el('input', { type: 'checkbox', checked: Boolean(sp?.is_annual) });
+  const showNameCb = el('input', { type: 'checkbox', checked: Boolean(sp?.show_name) });
 
   const form = el('form', null,
     formGroup('Sponsor Name *', nameInput),
     formGroup('Website URL', urlInput),
     formGroup('Sponsor Logo', logoUpload, 'PNG or SVG with transparent/light background works best.'),
+    el('div', { className: 'form-group' },
+      el('label', { className: 'form-checkbox' }, showNameCb, 'Show company name next to the logo (for logos without text)')
+    ),
     formGroup('Summary', summaryInput),
     el('div', { className: 'form-group' },
       el('label', { className: 'form-checkbox' }, annualCb, 'Annual Chapter Sponsor (also featured on /sponsorship/)')
@@ -924,7 +1151,8 @@ function showSponsorForm(id) {
       url: urlInput.value.trim() || null,
       summary: summaryInput.value.trim() || null,
       logo: logoUpload.getValue(),
-      isAnnual: annualCb.checked
+      isAnnual: annualCb.checked,
+      showName: showNameCb.checked
     };
     if (id) body.id = id;
 
@@ -963,7 +1191,8 @@ async function deleteSponsor(id) {
 
 async function loadPresentations() {
   try {
-    const res = await fetch(`${API}/presentations`);
+    const res = await fetch(`${API}/presentations?all=1`);
+    if (!res.ok) throw new Error('Load failed');
     presentations = await res.json();
     renderPresentations();
   } catch {

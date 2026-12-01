@@ -179,12 +179,18 @@ layout: base.njk
                     {% for sp in featured.sponsors %}
                       <div class="mag-sponsor-chip">
                         {% if sp.logo %}
-                          <img src="{{ sp.logo }}" alt="{{ sp.name }}" class="mag-sponsor-logo">
+                          {% if sp.url %}
+                            <a href="{{ sp.url }}" target="_blank" rel="noopener" class="mag-sponsor-logo-link"><img src="{{ sp.logo }}" alt="{{ sp.name }}" class="mag-sponsor-logo"></a>
+                          {% else %}
+                            <img src="{{ sp.logo }}" alt="{{ sp.name }}" class="mag-sponsor-logo">
+                          {% endif %}
                         {% endif %}
-                        {% if sp.url %}
-                          <a href="{{ sp.url }}" target="_blank" rel="noopener">{{ sp.name }} ↗</a>
-                        {% else %}
-                          <span>{{ sp.name }}</span>
+                        {% if sp.show_name or not sp.logo %}
+                          {% if sp.url %}
+                            <a href="{{ sp.url }}" target="_blank" rel="noopener">{{ sp.name }} ↗</a>
+                          {% else %}
+                            <span>{{ sp.name }}</span>
+                          {% endif %}
                         {% endif %}
                       </div>
                     {% endfor %}
@@ -279,6 +285,7 @@ layout: base.njk
                 <span>{{ ev.date | dateMonth }} {{ ev.date | dateDay }}</span>
                 <span>·</span>
                 <span>{% if ev.isExternal %}{{ ev.hostOrg or "Sister Group" }}{% else %}Also Coming Up{% endif %}</span>
+                {% if ev.isExternal %}{% set c = ev | eventCost %}<span class="event-cost-pill event-cost-pill--{{ c.kind }}">{{ c.label }}</span>{% endif %}
               </div>
               <h3 class="newsroom-title">
                 {% if ev.url %}
@@ -308,6 +315,7 @@ layout: base.njk
                 <span class="more-event-date">{{ ev.date | dateMonth }} {{ ev.date | dateDay }}</span>
                 {% if ev.isExternal %}<span class="more-event-host">{{ ev.hostOrg or "Community" }}</span>{% endif %}
                 <span class="more-event-title">{{ ev.title }}</span>
+                {% if ev.isExternal %}{% set c = ev | eventCost %}<span class="event-cost-pill event-cost-pill--{{ c.kind }}">{{ c.label }}</span>{% endif %}
                 {% if ev.url %}
                   <a href="{{ ev.url }}" target="_blank" rel="noopener" class="text-link">Details ↗</a>
                 {% endif %}
@@ -315,6 +323,9 @@ layout: base.njk
             {% endif %}
           {% endfor %}
         </div>
+        {% set hasExternal = false %}
+        {% for ev in secondaryUpcoming %}{% if ev.isExternal %}{% set hasExternal = true %}{% endif %}{% endfor %}
+        {% if hasExternal %}<p class="more-events-note">External listings are for awareness only and are not necessarily endorsements. Hosts may or may not be affiliated with our chapter.</p>{% endif %}
       {% endif %}
     </div>
   </section>

@@ -98,9 +98,11 @@ function getCookie(request, name) {
   return match ? match[1] : null;
 }
 
-function isPublic(method, path) {
+function isPublic(method, path, searchParams) {
   if (method === "POST") return PUBLIC_POST_ROUTES.has(path);
   if (method !== "GET" && method !== "HEAD") return false;
+  // ?all=1 includes hidden, unpublished, or closed items, so it is admin-only
+  if (path.startsWith("/api/") && searchParams.has("all")) return false;
   if (PUBLIC_GET_ROUTES.has(path)) return true;
   return !path.startsWith("/api/") && path !== "/api" && !path.startsWith("/admin");
 }
@@ -109,7 +111,7 @@ export async function onRequest(context) {
   const { request, env } = context;
   const url = new URL(request.url);
 
-  if (isPublic(request.method, normalizePath(url.pathname))) {
+  if (isPublic(request.method, normalizePath(url.pathname), url.searchParams)) {
     return context.next();
   }
 

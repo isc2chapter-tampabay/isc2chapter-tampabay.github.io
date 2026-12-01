@@ -4,6 +4,12 @@ function generateId() {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+// null means "not provided", so updates leave the stored value unchanged
+function showNameValue(body) {
+  const value = body.showName ?? body.show_name;
+  return value == null ? null : value ? 1 : 0;
+}
+
 export async function onRequestGet(context) {
   const { DB } = context.env;
   try {
@@ -28,15 +34,16 @@ export async function onRequestPost(context) {
 
   const id = generateId();
   await DB.prepare(
-    `INSERT INTO sponsors (id, name, logo, summary, url, is_annual)
-     VALUES (?, ?, ?, ?, ?, ?)`
+    `INSERT INTO sponsors (id, name, logo, summary, url, is_annual, show_name)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`
   ).bind(
     id,
     body.name.trim(),
     body.logo || null,
     body.summary || null,
     body.url || null,
-    body.isAnnual || body.is_annual ? 1 : 0
+    body.isAnnual || body.is_annual ? 1 : 0,
+    showNameValue(body) ?? 0
   ).run();
 
   const sponsor = await DB.prepare("SELECT * FROM sponsors WHERE id = ?").bind(id).first();
@@ -53,7 +60,7 @@ export async function onRequestPut(context) {
 
   await DB.prepare(
     `UPDATE sponsors
-     SET name=?, logo=?, summary=?, url=?, is_annual=?, updated_at=datetime('now')
+     SET name=?, logo=?, summary=?, url=?, is_annual=?, show_name=COALESCE(?, show_name), updated_at=datetime('now')
      WHERE id=?`
   ).bind(
     body.name.trim(),
@@ -61,6 +68,7 @@ export async function onRequestPut(context) {
     body.summary || null,
     body.url || null,
     body.isAnnual || body.is_annual ? 1 : 0,
+    showNameValue(body),
     body.id
   ).run();
 

@@ -36,18 +36,22 @@ layout: base.njk
                 <img src="{{ sp.logo }}" alt="{{ sp.name }}" class="event-sponsor-logo">
               {% endif %}
             {% endif %}
-            <div class="event-sponsor-info">
-              <div class="event-sponsor-name">
-                {% if sp.url %}
-                  <a href="{{ sp.url }}" target="_blank" rel="noopener">{{ sp.name }} ↗</a>
-                {% else %}
-                  {{ sp.name }}
+            {% if sp.show_name or not sp.logo or sp.summary %}
+              <div class="event-sponsor-info">
+                {% if sp.show_name or not sp.logo %}
+                  <div class="event-sponsor-name">
+                    {% if sp.url %}
+                      <a href="{{ sp.url }}" target="_blank" rel="noopener">{{ sp.name }} ↗</a>
+                    {% else %}
+                      {{ sp.name }}
+                    {% endif %}
+                  </div>
+                {% endif %}
+                {% if sp.summary %}
+                  <p class="event-sponsor-summary">{{ sp.summary }}</p>
                 {% endif %}
               </div>
-              {% if sp.summary %}
-                <p class="event-sponsor-summary">{{ sp.summary }}</p>
-              {% endif %}
-            </div>
+            {% endif %}
           </div>
         {% endfor %}
       </div>

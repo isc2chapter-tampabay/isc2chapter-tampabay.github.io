@@ -1,10 +1,22 @@
 // Subscribable iCalendar (.ics) feed of all ISC2 Tampa Bay Chapter events
 
+const TIME_RE = /^(\d{1,2})(?::(\d{2}))?\s*(AM|PM)$/i;
+
+// Events with unannounced times are published as all-day rather than at a made-up hour
+function isAllDay(ev) {
+  return ![ev.start_time, ev.end_time].every((t) => TIME_RE.test(String(t || "").trim()));
+}
+
+function dayAfter(dateStr) {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10);
+}
+
 function parse12HourTime(timeStr) {
-  const m = String(timeStr || "").trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+  const m = String(timeStr || "").trim().match(TIME_RE);
   if (!m) return { hours: 10, minutes: 0 };
   let hours = parseInt(m[1], 10);
-  const minutes = parseInt(m[2], 10);
+  const minutes = parseInt(m[2] || "0", 10);
   const mer = m[3].toUpperCase();
   if (mer === "PM" && hours !== 12) hours += 12;
   if (mer === "AM" && hours === 12) hours = 0;
@@ -29,7 +41,7 @@ function icsEscape(str) {
 export async function onRequestGet(context) {
   const { DB } = context.env;
   const { results: events } = await DB.prepare(
-    "SELECT * FROM events ORDER BY date ASC"
+    "SELECT * FROM events WHERE hidden = 0 ORDER BY date ASC"
   ).all();
 
   const nowUtc = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
@@ -47,6 +59,7 @@ export async function onRequestGet(context) {
     if (!ev.date || !ev.title) continue;
     const start = toIcsLocal(ev.date, ev.start_time);
     const end = toIcsLocal(ev.end_date || ev.date, ev.end_time);
+    const allDay = isAllDay(ev);
     const summary = ev.is_external
       ? `[Community${ev.host_org ? " - " + ev.host_org : ""}] ${ev.title}`
       : ev.title;
@@ -59,13 +72,16 @@ export async function onRequestGet(context) {
       );
     }
     if (ev.description) descParts.push(ev.description);
+    if (ev.is_external) {
+      descParts.push("Listed for awareness only; not necessarily an endorsement, and the host may or may not be affiliated with the ISC2 Tampa Bay Chapter.");
+    }
 
     lines.push(
       "BEGIN:VEVENT",
       `UID:${ev.id}@isc2chapter-tampabay.org`,
       `DTSTAMP:${nowUtc}`,
-      `DTSTART;TZID=America/New_York:${start}`,
-      `DTEND;TZID=America/New_York:${end}`,
+      allDay ? `DTSTART;VALUE=DATE:${ev.date.replace(/-/g, "")}` : `DTSTART;TZID=America/New_York:${start}`,
+      allDay ? `DTEND;VALUE=DATE:${dayAfter(ev.end_date || ev.date).replace(/-/g, "")}` : `DTEND;TZID=America/New_York:${end}`,
       `SUMMARY:${icsEscape(summary)}`,
       `LOCATION:${icsEscape(ev.location || "")}`,
       `DESCRIPTION:${icsEscape(descParts.join("\n\n"))}`,

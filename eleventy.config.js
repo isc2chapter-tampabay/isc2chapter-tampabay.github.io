@@ -91,19 +91,28 @@ module.exports = function (eleventyConfig) {
     return `${months[parseInt(parts[1]) - 1]} ${parseInt(parts[2])}, ${parts[0]}`;
   });
 
+  // Keep in sync with formatEventTime / eventCost in src/js/dynamic.js
   eleventyConfig.addFilter("formatEventTime", (event) => {
-    const startTime = event.startTime || event.start_time;
-    const endTime = event.endTime || event.end_time;
+    const known = (t) => (/^\d/.test(t || "") ? t : "");
+    const startTime = known(event.startTime || event.start_time);
+    const endTime = known(event.endTime || event.end_time);
     const endDate = event.endDate || event.end_date;
     if (endDate) {
-      const startParts = event.date.split("-");
-      const endParts = endDate.split("-");
       const months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
-      const startMonth = months[parseInt(startParts[1]) - 1];
-      const endMonth = months[parseInt(endParts[1]) - 1];
-      return `${startMonth} ${parseInt(startParts[2])} ${startTime} – ${endMonth} ${parseInt(endParts[2])} ${endTime}`;
+      const day = (d) => `${months[parseInt(d.split("-")[1], 10) - 1]} ${parseInt(d.split("-")[2], 10)}`;
+      const range = `${`${day(event.date)} ${startTime}`.trim()} – ${`${day(endDate)} ${endTime}`.trim()}`;
+      return startTime || endTime ? range : `${range} · Times TBA`;
     }
-    return `${startTime} – ${endTime}`;
+    if (startTime && endTime) return `${startTime} – ${endTime}`;
+    return startTime ? `Starts ${startTime}` : "Time TBA";
+  });
+
+  eleventyConfig.addFilter("eventCost", (event) => {
+    const cost = (event.cost || "").trim();
+    if (!cost) return { kind: "unknown", label: "Cost: check with host" };
+    return /^free\b/i.test(cost)
+      ? { kind: "free", label: cost.replace(/^free/i, "FREE") }
+      : { kind: "paid", label: `Cost: ${cost}` };
   });
 
   eleventyConfig.addFilter("eventTypeLabel", (type) => {

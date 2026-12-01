@@ -15,7 +15,7 @@ Event and presentation data is fetched from the API when the site builds, then r
 
 ## Getting started
 
-Requires Node.js 20 or later.
+Requires Node.js 22.12 or later (needed by Wrangler).
 
 ```sh
 npm ci

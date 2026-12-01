@@ -28,6 +28,8 @@ module.exports = async function () {
           rsvpEnabled: e.rsvp_enabled !== 0 && e.rsvpEnabled !== false,
           isExternal: Boolean(e.is_external || e.isExternal),
           hostOrg: e.host_org || e.hostOrg || null,
+          cost: e.cost || null,
+          registerUrl: e.register_url || e.registerUrl || null,
           presentations: Array.isArray(e.presentations) ? e.presentations : [],
           sponsors: Array.isArray(e.sponsors) ? e.sponsors : []
         }));

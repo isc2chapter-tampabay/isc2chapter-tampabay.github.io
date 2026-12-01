@@ -13,6 +13,38 @@ function parseTags(raw) {
   }
 }
 
+// null means "not provided", so updates leave the stored value unchanged
+function hiddenValue(body) {
+  return body.hidden == null ? null : body.hidden ? 1 : 0;
+}
+
+// start_time, end_time and location are NOT NULL; stubs may not have them yet
+function orTba(value) {
+  return (typeof value === "string" && value.trim()) || "TBA";
+}
+
+const flag = (v) => (typeof v === "boolean" ? (v ? 1 : 0) : undefined);
+const optionalText = (v) => (v === null ? null : typeof v === "string" ? v.trim() || null : undefined);
+const requiredText = (v) => (typeof v === "string" && v.trim() ? v.trim() : undefined);
+const time = (v) =>
+  typeof v === "string" && /^((0?[1-9]|1[0-2]):[0-5]\d (AM|PM)|TBA)$/.test(v.trim()) ? v.trim() : undefined;
+
+// Fields that can be changed in bulk. Each returns undefined for an invalid value.
+const BULK_FIELDS = {
+  hidden: flag,
+  type: (v) => (["chapter", "community", "holiday"].includes(v) ? v : undefined),
+  is_external: flag,
+  rsvp_enabled: flag,
+  host_org: optionalText,
+  cost: optionalText,
+  location: requiredText,
+  start_time: time,
+  end_time: time,
+  cpe_credits: optionalText,
+  parking_info: optionalText,
+};
+const MAX_BULK = 200;
+
 async function fetchEnrichedEvent(DB, eventId) {
   const event = await DB.prepare("SELECT * FROM events WHERE id = ?").bind(eventId).first();
   if (!event) return null;
@@ -127,8 +159,10 @@ async function syncEventPresentations(DB, eventId, eventTitle, eventDate, items)
 
 export async function onRequestGet(context) {
   const { DB } = context.env;
+  // ?all=1 (admin-only, enforced in _middleware.js) includes hidden events
+  const includeHidden = new URL(context.request.url).searchParams.get("all") === "1";
   const { results: events } = await DB.prepare(
-    "SELECT * FROM events ORDER BY date DESC"
+    `SELECT * FROM events ${includeHidden ? "" : "WHERE hidden = 0"} ORDER BY date DESC`
   ).all();
 
   const presByEvent = new Map();
@@ -150,7 +184,7 @@ export async function onRequestGet(context) {
 
   try {
     const { results: sponRows } = await DB.prepare(
-      `SELECT es.event_id, es.sort_order, s.id, s.name, s.logo, s.summary, s.url, s.is_annual
+      `SELECT es.event_id, es.sort_order, s.*
        FROM event_sponsors es
        INNER JOIN sponsors s ON s.id = es.sponsor_id
        ORDER BY es.sort_order ASC, s.name ASC`
@@ -192,16 +226,16 @@ export async function onRequestPost(context) {
   const id = generateId();
 
   await DB.prepare(
-    `INSERT INTO events (id, title, date, end_date, start_time, end_time, location, type, description, url, image, cpe_credits, parking_info, rsvp_enabled, is_external, host_org)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    `INSERT INTO events (id, title, date, end_date, start_time, end_time, location, type, description, url, image, cpe_credits, parking_info, rsvp_enabled, is_external, host_org, cost, register_url, hidden)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).bind(
     id,
     body.title,
     body.date,
     body.endDate || body.end_date || null,
-    body.startTime || body.start_time,
-    body.endTime || body.end_time,
-    body.location,
+    orTba(body.startTime || body.start_time),
+    orTba(body.endTime || body.end_time),
+    orTba(body.location),
     body.type,
     body.description || null,
     body.url || null,
@@ -210,7 +244,10 @@ export async function onRequestPost(context) {
     body.parkingInfo || body.parking_info || null,
     body.rsvpEnabled === false || body.rsvp_enabled === 0 ? 0 : 1,
     body.isExternal || body.is_external ? 1 : 0,
-    body.hostOrg || body.host_org || null
+    body.hostOrg || body.host_org || null,
+    body.cost || null,
+    body.registerUrl || body.register_url || null,
+    hiddenValue(body) ?? 0
   ).run();
 
   if (Array.isArray(body.sponsorIds)) {
@@ -221,7 +258,8 @@ export async function onRequestPost(context) {
     await syncEventPresentations(DB, id, body.title, body.date, body.presentations);
   }
 
-  if (body.autoPostUpdate) {
+  // Never announce an event that is still hidden
+  if (body.autoPostUpdate && !hiddenValue(body)) {
     try {
       const updateId = generateId();
       const today = new Date().toISOString().slice(0, 10);
@@ -262,18 +300,23 @@ export async function onRequestPut(context) {
   const { DB } = context.env;
   const body = await context.request.json();
   if (!body.id) return Response.json({ error: "id required" }, { status: 400 });
+  const registerUrl = body.registerUrl !== undefined ? body.registerUrl : body.register_url;
 
   await DB.prepare(
     `UPDATE events
-     SET title=?, date=?, end_date=?, start_time=?, end_time=?, location=?, type=?, description=?, url=?, image=?, cpe_credits=?, parking_info=?, rsvp_enabled=?, is_external=?, host_org=?, updated_at=datetime('now')
+     SET title=?, date=?, end_date=?, start_time=?, end_time=?, location=?, type=?, description=?, url=?, image=?, cpe_credits=?, parking_info=?, rsvp_enabled=?, is_external=?, host_org=?,
+         cost=CASE WHEN ? THEN ? ELSE cost END,
+         register_url=CASE WHEN ? THEN ? ELSE register_url END,
+         hidden=COALESCE(?, hidden),
+         updated_at=datetime('now')
      WHERE id=?`
   ).bind(
     body.title,
     body.date,
     body.endDate || body.end_date || null,
-    body.startTime || body.start_time,
-    body.endTime || body.end_time,
-    body.location,
+    orTba(body.startTime || body.start_time),
+    orTba(body.endTime || body.end_time),
+    orTba(body.location),
     body.type,
     body.description || null,
     body.url || null,
@@ -283,6 +326,12 @@ export async function onRequestPut(context) {
     body.rsvpEnabled === false || body.rsvp_enabled === 0 ? 0 : 1,
     body.isExternal || body.is_external ? 1 : 0,
     body.hostOrg || body.host_org || null,
+    // Only touch these when provided, so an older cached admin page cannot erase them
+    body.cost !== undefined ? 1 : 0,
+    body.cost || null,
+    registerUrl !== undefined ? 1 : 0,
+    registerUrl || null,
+    hiddenValue(body),
     body.id
   ).run();
 
@@ -305,6 +354,48 @@ export async function onRequestPut(context) {
 
   const event = await fetchEnrichedEvent(DB, body.id);
   return Response.json(event);
+}
+
+// Bulk update: { ids: [...], changes: { hidden: true, cost: "Free", ... } }
+export async function onRequestPatch(context) {
+  const { DB } = context.env;
+
+  let body;
+  try {
+    body = await context.request.json();
+  } catch {
+    return Response.json({ error: "Invalid request." }, { status: 400 });
+  }
+
+  const ids = Array.isArray(body?.ids) ? [...new Set(body.ids)] : [];
+  if (!ids.length || ids.length > MAX_BULK || !ids.every((id) => typeof id === "string" && id)) {
+    return Response.json({ error: `Select between 1 and ${MAX_BULK} events.` }, { status: 400 });
+  }
+
+  const entries = Object.entries(body.changes || {});
+  if (!entries.length) return Response.json({ error: "No changes given." }, { status: 400 });
+
+  const columns = [];
+  const values = [];
+  for (const [field, raw] of entries) {
+    if (!Object.hasOwn(BULK_FIELDS, field)) {
+      return Response.json({ error: `"${field}" cannot be edited in bulk.` }, { status: 400 });
+    }
+    const value = BULK_FIELDS[field](raw);
+    if (value === undefined) {
+      return Response.json({ error: `Invalid ${field.replace(/_/g, " ")}.${field.endsWith("_time") ? " Use a time like 5:00 PM, or TBA." : ""}` }, { status: 400 });
+    }
+    columns.push(`${field}=?`);
+    values.push(value);
+  }
+
+  // batch() is a transaction: either every event is updated or none are
+  const stmt = DB.prepare(
+    `UPDATE events SET ${columns.join(", ")}, updated_at=datetime('now') WHERE id=?`
+  );
+  const results = await DB.batch(ids.map((id) => stmt.bind(...values, id)));
+  const updated = results.reduce((n, r) => n + (r.meta?.changes || 0), 0);
+  return Response.json({ updated });
 }
 
 export async function onRequestDelete(context) {
