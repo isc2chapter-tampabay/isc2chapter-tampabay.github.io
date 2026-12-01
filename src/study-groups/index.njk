@@ -8,16 +8,20 @@ layout: base.njk
   <div class="page-header">
     <div class="container">
       <h1>Study Groups</h1>
-      <p class="page-header-subtitle">We're starting them now. Tell us which cert you're on.</p>
+      <p class="page-header-subtitle">Gauging interest to launch local ISC2 certification study groups.</p>
     </div>
   </div>
 
   <!-- Overview -->
   <section class="content-section">
     <div class="container">
-      <span class="section-label">Launching now</span>
+      <div class="callout callout--status">
+        <p style="margin:0;"><strong>Program Status: Gauging Interest (Not Yet Active).</strong> Study groups are not currently meeting yet. We're collecting signups first so we can launch cohorts as soon as enough people are interested in the same certification. Adding your email below helps us reach critical mass, and we'll email you once a group is ready to start.</p>
+      </div>
+
+      <span class="section-label">Gauging Interest</span>
       <h2>Don't prep alone</h2>
-      <p>We're starting study groups for <strong>CISSP, CCSP, SSCP, CGRC, and CSSLP</strong>. If you're prepping for one of these, join us.</p>
+      <p>We want to launch local study groups for <strong>CISSP, CCSP, SSCP, CGRC, and CSSLP</strong>. If you're prepping for one of these, add your name to the interest list so we can form a cohort once enough people raise their hand.</p>
     </div>
   </section>
 
@@ -46,15 +50,15 @@ layout: base.njk
   <!-- Sign up form -->
   <section class="content-section" id="signup" style="background: var(--light-gray);">
     <div class="container">
-      <span class="section-label">Sign up</span>
+      <span class="section-label">Interest List</span>
       <h2>Tell us you're interested</h2>
-      <p>Drop your email and we'll ping you when a group forms. Already on our list? Sign up anyway. We'll flag you as interested in study groups so we know to include you.</p>
+      <p>Drop your email to join the waitlist. Study groups aren't active yet, so you won't receive a group schedule immediately, but we'll ping you as soon as enough people sign up to kick off a cohort.</p>
 
       <form class="subscribe-form study-group-form" data-source="study-groups" novalidate>
         <label for="studyGroupEmail" class="sr-only">Email address</label>
         <div class="subscribe-form-row">
           <input type="email" id="studyGroupEmail" name="email" placeholder="your@email.com" autocomplete="email" required>
-          <button type="submit" class="btn subscribe-submit">Sign Me Up</button>
+          <button type="submit" class="btn subscribe-submit">Join Interest List</button>
         </div>
         <div class="cf-turnstile" data-sitekey="{{ site.turnstile.siteKey }}"></div>
         <p class="subscribe-feedback" role="status" aria-live="polite"></p>

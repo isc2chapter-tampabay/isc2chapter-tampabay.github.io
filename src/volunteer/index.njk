@@ -1,6 +1,6 @@
 ---
 title: "Volunteer"
-description: "Volunteer with the ISC2 Tampa Bay Chapter. Explore opportunities to give back, earn CPEs, and grow your career."
+description: "Volunteer with the ISC2 Tampa Bay Chapter. Explore open positions, give back, earn CPEs, and grow your career."
 layout: base.njk
 ---
 
@@ -8,7 +8,7 @@ layout: base.njk
   <div class="page-header">
     <div class="container">
       <h1>Volunteer</h1>
-      <p class="page-header-subtitle">Help out, earn CPEs, meet people.</p>
+      <p class="page-header-subtitle">Open chapter roles and volunteer opportunities. Help out, earn CPEs, and meet peers.</p>
     </div>
   </div>
 
@@ -18,8 +18,8 @@ layout: base.njk
       <div class="split-text">
         <span class="section-label">Get Involved</span>
         <h2>Why Volunteer?</h2>
-        <p>Volunteering is the fastest way to get involved. You earn CPE credits, pick up experience you can't get from a textbook, and meet people across the Tampa Bay security scene.</p>
-        <p>You don't need to be an ISC2 member. If you want to help, we want you.</p>
+        <p>Volunteering is the fastest way to get involved in Tampa Bay's security community. You earn Group A CPE credits, build real leadership experience, and connect with practitioners across the region.</p>
+        <p>You don't need to be an ISC2 member to help out. Pick an open position below or apply as a general volunteer.</p>
       </div>
       <div class="split-media">
         <img src="/images/meeting1.jpeg" alt="ISC2 Tampa Bay volunteers" style="border-radius:var(--radius-lg);box-shadow:var(--shadow-md);">
@@ -27,33 +27,96 @@ layout: base.njk
     </div>
   </section>
 
-  <!-- Volunteer Roles -->
+  <!-- Open Volunteer Roles & Positions -->
   <section class="content-section" style="background: var(--light-gray);">
     <div class="container">
       <div class="section-heading">
-        <span class="section-label">Opportunities</span>
-        <h2>Volunteer Roles</h2>
+        <span class="section-label">Current Openings</span>
+        <h2>Open Positions &amp; Roles</h2>
+        <p class="section-intro section-intro--centered">Select any role below to pre-fill the application form, or submit general interest if you'd like to help wherever needed.</p>
       </div>
-      <div class="volunteer-grid">
+      <div class="volunteer-grid" id="volunteer-roles-dynamic">
         {% for role in volunteerRoles %}
-        <div class="volunteer-card animate-on-scroll">
+        <div class="volunteer-card">
+          <div class="volunteer-card-top">
+            {% if role.category == "board" %}
+              <span class="volunteer-cat-pill volunteer-cat-pill--board">Board Opening</span>
+            {% elseif role.category == "event" %}
+              <span class="volunteer-cat-pill volunteer-cat-pill--event">Event Team</span>
+            {% elseif role.category == "committee" %}
+              <span class="volunteer-cat-pill volunteer-cat-pill--committee">Committee</span>
+            {% else %}
+              <span class="volunteer-cat-pill">Chapter Role</span>
+            {% endif %}
+            {% if role.commitment %}
+              <span class="volunteer-commitment">{{ role.commitment }}</span>
+            {% endif %}
+          </div>
           <h3>{{ role.name }}</h3>
           <p>{{ role.description }}</p>
-          <span class="volunteer-commitment">{{ role.commitment }}</span>
+          <div class="volunteer-card-footer">
+            <button type="button" class="volunteer-apply-btn js-apply-role" data-role-id="{{ role.id }}" data-role-name="{{ role.name }}">Apply for this Role →</button>
+          </div>
         </div>
         {% endfor %}
       </div>
     </div>
   </section>
 
-  <!-- Express Interest -->
-  <section class="content-section">
+  <!-- Native Application Form -->
+  <section class="content-section" id="apply">
     <div class="container">
       <span class="section-label">Apply</span>
-      <h2>Express Your Interest</h2>
-      <p>Ready to get involved? Fill out the form below and a board member will follow up with you about next steps.</p>
-      <div class="form-wrapper">
-        <iframe src="https://docs.google.com/forms/d/e/1FAIpQLScdKH7CBjzxMgRromAOQzurYz9eRqvw321O37u0xN0M3CRjqQ/viewform?embedded=true" title="Volunteer Interest Form" width="100%" height="900" frameborder="0">Loading&hellip;</iframe>
+      <h2>Apply for a Position</h2>
+      <p>Choose a specific opening below or select General Volunteer, and a chapter board member will follow up with you on next steps.</p>
+
+      <div class="native-form-card">
+        <form id="volunteer-form" class="native-form" data-endpoint="/api/volunteer-applications" novalidate>
+          <div class="native-field">
+            <label for="volunteer-role-select">Opening / Position *</label>
+            <select id="volunteer-role-select" name="roleId">
+              <option value="">General Volunteer / Wherever Needed</option>
+              {% for role in volunteerRoles %}
+                <option value="{{ role.id }}" data-role-name="{{ role.name }}">{{ role.name }}{% if role.commitment %} ({{ role.commitment }}){% endif %}</option>
+              {% endfor %}
+            </select>
+            <input type="hidden" id="volunteer-role-name" name="roleName" value="General Volunteer / Wherever Needed">
+          </div>
+
+          <div class="native-form-row">
+            <div class="native-field">
+              <label for="vol-name">Full Name *</label>
+              <input type="text" id="vol-name" name="name" autocomplete="name" required placeholder="Jane Doe">
+            </div>
+            <div class="native-field">
+              <label for="vol-email">Email Address *</label>
+              <input type="email" id="vol-email" name="email" autocomplete="email" required placeholder="jane@company.com">
+            </div>
+          </div>
+
+          <div class="native-form-row">
+            <div class="native-field">
+              <label for="vol-linkedin">LinkedIn Profile <span class="field-opt">(optional)</span></label>
+              <input type="url" id="vol-linkedin" name="linkedin" placeholder="https://linkedin.com/in/...">
+            </div>
+            <div class="native-field">
+              <label for="vol-availability">Availability <span class="field-opt">(optional)</span></label>
+              <input type="text" id="vol-availability" name="availability" placeholder="e.g. 2-4 hrs/month, quarterly meetings, BSides">
+            </div>
+          </div>
+
+          <div class="native-field">
+            <label for="vol-notes">Relevant Experience or Note <span class="field-opt">(optional)</span></label>
+            <textarea id="vol-notes" name="notes" rows="4" placeholder="Tell us a bit about your background or why you're interested in this role."></textarea>
+          </div>
+
+          <div class="cf-turnstile" data-sitekey="{{ site.turnstile.siteKey }}" data-size="flexible"></div>
+          <p class="subscribe-feedback" role="status" aria-live="polite"></p>
+
+          <div class="native-form-actions native-form-actions--start">
+            <button type="submit" class="btn">Submit Application</button>
+          </div>
+        </form>
       </div>
     </div>
   </section>

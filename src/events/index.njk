@@ -1,6 +1,6 @@
 ---
 title: "Events"
-description: "Upcoming events and meetings from the ISC2 Tampa Bay Chapter."
+description: "Upcoming events, chapter meetings, speakers, sponsors, and past meeting resources from the ISC2 Tampa Bay Chapter."
 layout: base.njk
 ---
 
@@ -8,31 +8,177 @@ layout: base.njk
   <div class="page-header">
     <div class="container">
       <h1>Events</h1>
-      <p class="page-header-subtitle">Meetings, training, and conferences throughout the year.</p>
+      <p class="page-header-subtitle">Quarterly meetings, featured talks, training, and conferences throughout the year.</p>
     </div>
   </div>
 
   <!-- Events Content -->
   <section class="events-page">
-    <div class="container" id="events-dynamic">
+    <div class="container" id="events-dynamic" data-linkedin="{{ site.social.linkedin }}">
 
-      {# ── Upcoming Events (soonest first) ── #}
-      {% set hasUpcoming = false %}
-      {% for event in events %}
+      {# ── Upcoming Official Chapter Events (soonest first) ── #}
+      {% set chapterUpcoming = [] %}
+      {% set communityUpcoming = [] %}
+      {% for event in events | sortByDate %}
         {% if event.date | isFuture %}
-          {% set hasUpcoming = true %}
+          {% if event.isExternal %}
+            {% set communityUpcoming = (communityUpcoming.push(event), communityUpcoming) %}
+          {% else %}
+            {% set chapterUpcoming = (chapterUpcoming.push(event), chapterUpcoming) %}
+          {% endif %}
         {% endif %}
       {% endfor %}
 
-      {% if hasUpcoming %}
+      {% if chapterUpcoming.length %}
         <span class="section-label" style="display:block;text-align:center;">Coming Up</span>
-        <h2 class="events-page-title">Upcoming Events</h2>
+        <h2 class="events-page-title">Upcoming Chapter Events</h2>
 
         <div class="upcoming-events">
-          {% for event in events | sortByDate %}
-            {% if event.date | isFuture %}
+          {% for event in chapterUpcoming %}
               <div class="event-card event-card--{{ event.type }} animate-on-scroll">
-                {# Date badge(s) #}
+                <div class="event-card-top">
+                  {# Date badge(s) #}
+                  <div class="event-date-group">
+                    <div class="event-date-badge">
+                      <span class="event-date-month">{{ event.date | dateMonth }}</span>
+                      <span class="event-date-day">{{ event.date | dateDay }}</span>
+                      <span class="event-date-dow">{{ event.date | dateDayOfWeek }}</span>
+                    </div>
+                    {% if event.endDate %}
+                      <span class="event-date-sep">-</span>
+                      <div class="event-date-badge">
+                        <span class="event-date-month">{{ event.endDate | dateMonth }}</span>
+                        <span class="event-date-day">{{ event.endDate | dateDay }}</span>
+                        <span class="event-date-dow">{{ event.endDate | dateDayOfWeek }}</span>
+                      </div>
+                    {% endif %}
+                  </div>
+
+                  {# Event flyer thumb or badge #}
+                  {% if event.image %}
+                    <button type="button" class="event-logo-btn js-open-lightbox" data-src="{{ event.image }}" data-alt="{{ event.title }} flyer" title="View flyer">
+                      <img class="event-logo-img" src="{{ event.image }}" alt="{{ event.title }}">
+                    </button>
+                  {% else %}
+                    <div class="event-logo event-logo--{{ event.type }}">
+                      {% if event.type == "community" %}
+                        <span>BSides<br>Tampa</span>
+                      {% else %}
+                        <span>ISC2<br>Chapter</span>
+                      {% endif %}
+                    </div>
+                  {% endif %}
+
+                  {# Event details #}
+                  <div class="event-details">
+                    <h3 class="event-title">{{ event.title }}</h3>
+                    {% if event.description %}
+                      <p class="event-description">{{ event.description }}</p>
+                    {% endif %}
+                    <div class="event-meta">
+                      {% if event.cpeCredits %}
+                        <span class="event-meta-pill event-meta-cpe">{{ event.cpeCredits }}</span>
+                      {% endif %}
+                      <span class="event-meta-pill">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                        {{ event | formatEventTime }}
+                      </span>
+                      <a href="https://www.google.com/maps/search/?api=1&query={{ event.location | urlencode }}" target="_blank" rel="noopener" class="event-meta-pill" title="Open in Google Maps">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                        {{ event.location }}
+                      </a>
+                      {% if event.rsvpEnabled !== false %}
+                        <button type="button" class="event-meta-pill event-meta-link js-open-rsvp"
+                          data-event-id="{{ event.id or '' }}"
+                          data-title="{{ event.title }}"
+                          data-meta="{{ event.date | dateFormatLong }} · {{ event | formatEventTime }} · {{ event.location }}">
+                          RSVP Now
+                        </button>
+                      {% endif %}
+                      {% if event.url %}
+                        <a href="{{ event.url }}" target="_blank" rel="noopener" class="event-meta-pill event-meta-cal">Details ↗</a>
+                      {% endif %}
+                      <button type="button" class="event-meta-pill event-meta-cal js-add-to-cal"
+                        data-title="{{ event.title }}"
+                        data-date="{{ event.date }}"
+                        data-end-date="{{ event.endDate or '' }}"
+                        data-start-time="{{ event.startTime }}"
+                        data-end-time="{{ event.endTime }}"
+                        data-location="{{ event.location }}"
+                        data-description="{{ event.description or '' }}">
+                        + Calendar
+                      </button>
+                    </div>
+                    {% if event.parkingInfo %}
+                      <p class="event-parking-note">{{ event.parkingInfo }}</p>
+                    {% endif %}
+                  </div>
+                </div>
+
+                {% if (event.presentations and event.presentations.length) or (event.sponsors and event.sponsors.length) %}
+                  <div class="event-card-extras">
+                    {% if event.presentations and event.presentations.length %}
+                      <div class="event-extra-section">
+                        <span class="event-extra-label">Speakers &amp; Talks</span>
+                        <div class="event-extra-speakers">
+                          {% for pres in event.presentations %}
+                            <div class="event-extra-speaker">
+                              {% if pres.image %}
+                                <img src="{{ pres.image }}" alt="{{ pres.speaker or pres.title }}" class="event-extra-avatar">
+                              {% else %}
+                                <span class="event-extra-avatar event-extra-avatar--initials">{{ (pres.speaker or pres.title) | initials }}</span>
+                              {% endif %}
+                              <div>
+                                {% if pres.speaker %}
+                                  <div class="event-extra-speaker-name">
+                                    {% if pres.linkedin %}<a href="{{ pres.linkedin }}" target="_blank" rel="noopener">{{ pres.speaker }}</a>{% else %}{{ pres.speaker }}{% endif %}
+                                  </div>
+                                {% endif %}
+                                <div class="event-extra-talk">{{ pres.title }}</div>
+                              </div>
+                            </div>
+                          {% endfor %}
+                        </div>
+                      </div>
+                    {% endif %}
+
+                    {% if event.sponsors and event.sponsors.length %}
+                      <div class="event-extra-section">
+                        <span class="event-extra-label">Sponsors</span>
+                        <div class="event-extra-sponsors">
+                          {% for sp in event.sponsors %}
+                            {% if sp.url %}
+                              <a href="{{ sp.url }}" target="_blank" rel="noopener" class="event-extra-sponsor-chip">
+                                {% if sp.logo %}<img src="{{ sp.logo }}" alt="{{ sp.name }}">{% endif %}
+                                <span>{{ sp.name }}</span>
+                              </a>
+                            {% else %}
+                              <span class="event-extra-sponsor-chip">
+                                {% if sp.logo %}<img src="{{ sp.logo }}" alt="{{ sp.name }}">{% endif %}
+                                <span>{{ sp.name }}</span>
+                              </span>
+                            {% endif %}
+                          {% endfor %}
+                        </div>
+                      </div>
+                    {% endif %}
+                  </div>
+                {% endif %}
+              </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+
+      {# ── Around the Tampa Bay Community (External / Sister Group Events) ── #}
+      {% if communityUpcoming.length %}
+        <div class="community-events-block">
+          <span class="section-label" style="display:block;text-align:center;margin-top:48px;">Sister Groups &amp; Partners</span>
+          <h3 class="events-section-heading" style="margin-top:0;margin-bottom:8px;">Around the Tampa Bay Community</h3>
+          <p class="community-events-note">Events hosted by sister organizations and local security groups that we recommend checking out. These are not officially hosted by the ISC2 Tampa Bay Chapter.</p>
+
+          {% for event in communityUpcoming %}
+            <div class="event-card event-card--external">
+              <div class="event-card-top">
                 <div class="event-date-group">
                   <div class="event-date-badge">
                     <span class="event-date-month">{{ event.date | dateMonth }}</span>
@@ -49,21 +195,11 @@ layout: base.njk
                   {% endif %}
                 </div>
 
-                {# Event image or fallback badge #}
-                {% if event.image %}
-                  <img class="event-logo-img" src="{{ event.image }}" alt="{{ event.title }}">
-                {% else %}
-                  <div class="event-logo event-logo--{{ event.type }}">
-                    {% if event.type == "community" %}
-                      <span>BSides<br>Tampa</span>
-                    {% else %}
-                      <span>ISC2<br>Chapter</span>
-                    {% endif %}
-                  </div>
-                {% endif %}
-
-                {# Event details #}
                 <div class="event-details">
+                  <div class="external-event-badges">
+                    <span class="external-host-pill">Hosted by {{ event.hostOrg or "Community Partner" }}</span>
+                    <span class="external-unofficial-pill">Community Event</span>
+                  </div>
                   <h3 class="event-title">{{ event.title }}</h3>
                   {% if event.description %}
                     <p class="event-description">{{ event.description }}</p>
@@ -73,17 +209,27 @@ layout: base.njk
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
                       {{ event | formatEventTime }}
                     </span>
-                    <span class="event-meta-pill">
+                    <a href="https://www.google.com/maps/search/?api=1&query={{ event.location | urlencode }}" target="_blank" rel="noopener" class="event-meta-pill" title="Open in Google Maps">
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>
                       {{ event.location }}
-                    </span>
+                    </a>
                     {% if event.url %}
-                      <a href="{{ event.url }}" class="event-meta-pill event-meta-link">Details →</a>
+                      <a href="{{ event.url }}" target="_blank" rel="noopener" class="event-meta-pill event-meta-link">Event Site ↗</a>
                     {% endif %}
+                    <button type="button" class="event-meta-pill event-meta-cal event-meta-cal--dark js-add-to-cal"
+                      data-title="[Community] {{ event.title }}"
+                      data-date="{{ event.date }}"
+                      data-end-date="{{ event.endDate or '' }}"
+                      data-start-time="{{ event.startTime }}"
+                      data-end-time="{{ event.endTime }}"
+                      data-location="{{ event.location }}"
+                      data-description="Hosted by {{ event.hostOrg or 'Community Partner' }} (not an official ISC2 Tampa Bay event). {{ event.description or '' }}">
+                      + Calendar
+                    </button>
                   </div>
                 </div>
               </div>
-            {% endif %}
+            </div>
           {% endfor %}
         </div>
       {% endif %}
@@ -103,62 +249,90 @@ layout: base.njk
         {% for event in events | sortByDate | reverse %}
           {% if not (event.date | isFuture) %}
             <div class="event-card event-card--{{ event.type }} event-card--past">
-              {# Date badge(s) #}
-              <div class="event-date-group">
-                <div class="event-date-badge">
-                  <span class="event-date-month">{{ event.date | dateMonth }}</span>
-                  <span class="event-date-day">{{ event.date | dateDay }}</span>
-                  <span class="event-date-dow">{{ event.date | dateDayOfWeek }}</span>
-                </div>
-                {% if event.endDate %}
-                  <span class="event-date-sep">-</span>
+              <div class="event-card-top">
+                <div class="event-date-group">
                   <div class="event-date-badge">
-                    <span class="event-date-month">{{ event.endDate | dateMonth }}</span>
-                    <span class="event-date-day">{{ event.endDate | dateDay }}</span>
-                    <span class="event-date-dow">{{ event.endDate | dateDayOfWeek }}</span>
+                    <span class="event-date-month">{{ event.date | dateMonth }}</span>
+                    <span class="event-date-day">{{ event.date | dateDay }}</span>
+                    <span class="event-date-dow">{{ event.date | dateDayOfWeek }}</span>
+                  </div>
+                  {% if event.endDate %}
+                    <span class="event-date-sep">-</span>
+                    <div class="event-date-badge">
+                      <span class="event-date-month">{{ event.endDate | dateMonth }}</span>
+                      <span class="event-date-day">{{ event.endDate | dateDay }}</span>
+                      <span class="event-date-dow">{{ event.endDate | dateDayOfWeek }}</span>
+                    </div>
+                  {% endif %}
+                </div>
+
+                {% if event.image %}
+                  <button type="button" class="event-logo-btn js-open-lightbox" data-src="{{ event.image }}" data-alt="{{ event.title }} flyer">
+                    <img class="event-logo-img" src="{{ event.image }}" alt="{{ event.title }}">
+                  </button>
+                {% else %}
+                  <div class="event-logo event-logo--{{ event.type }}">
+                    {% if event.type == "community" %}
+                      <span>BSides<br>Tampa</span>
+                    {% else %}
+                      <span>ISC2<br>Chapter</span>
+                    {% endif %}
                   </div>
                 {% endif %}
+
+                <div class="event-details">
+                  <h3 class="event-title">{{ event.title }}</h3>
+                  {% if event.description %}
+                    <p class="event-description">{{ event.description }}</p>
+                  {% endif %}
+                  <div class="event-meta">
+                    <span class="event-meta-pill">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                      {{ event | formatEventTime }}
+                    </span>
+                    <span class="event-meta-pill">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                      {{ event.location }}
+                    </span>
+                    {% if event.url %}
+                      <a href="{{ event.url }}" target="_blank" rel="noopener" class="event-meta-pill event-meta-link">Details →</a>
+                    {% endif %}
+                  </div>
+                </div>
               </div>
 
-              {# Event image or fallback badge #}
-              {% if event.image %}
-                <img class="event-logo-img" src="{{ event.image }}" alt="{{ event.title }}">
-              {% else %}
-                <div class="event-logo event-logo--{{ event.type }}">
-                  {% if event.type == "community" %}
-                    <span>BSides<br>Tampa</span>
-                  {% else %}
-                    <span>ISC2<br>Chapter</span>
-                  {% endif %}
+              {% if event.presentations and event.presentations.length %}
+                <div class="event-card-extras">
+                  <div class="event-extra-section">
+                    <span class="event-extra-label">Session Slides &amp; Resources</span>
+                    <div class="event-past-resources">
+                      {% for pres in event.presentations %}
+                        <div class="event-past-resource-row">
+                          <div>
+                            <strong>{{ pres.title }}</strong>{% if pres.speaker %} <span>by {{ pres.speaker }}</span>{% endif %}
+                          </div>
+                          <div class="event-past-resource-links">
+                            {% if pres.slides %}
+                              <a href="{{ pres.slides }}" target="_blank" rel="noopener" class="event-res-link">Slides ↗</a>
+                            {% endif %}
+                            {% if pres.video %}
+                              <a href="{{ pres.video }}" target="_blank" rel="noopener" class="event-res-link">Recording ↗</a>
+                            {% endif %}
+                          </div>
+                        </div>
+                      {% endfor %}
+                    </div>
+                  </div>
                 </div>
               {% endif %}
-
-              {# Event details #}
-              <div class="event-details">
-                <h3 class="event-title">{{ event.title }}</h3>
-                {% if event.description %}
-                  <p class="event-description">{{ event.description }}</p>
-                {% endif %}
-                <div class="event-meta">
-                  <span class="event-meta-pill">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-                    {{ event | formatEventTime }}
-                  </span>
-                  <span class="event-meta-pill">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>
-                    {{ event.location }}
-                  </span>
-                  {% if event.url %}
-                    <a href="{{ event.url }}" class="event-meta-pill event-meta-link">Details →</a>
-                  {% endif %}
-                </div>
-              </div>
             </div>
           {% endif %}
         {% endfor %}
       {% endif %}
 
-      <p class="events-footer-note">Follow us on <a href="{{ site.social.linkedin }}">LinkedIn</a> for the latest announcements.</p>
+      <p class="events-footer-note">
+        Follow us on <a href="{{ site.social.linkedin }}" target="_blank" rel="noopener">LinkedIn</a> for the latest announcements, or <a href="/api/calendar.ics">subscribe to our chapter calendar (.ics)</a>.
+      </p>
 
     </div>
   </section>

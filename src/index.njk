@@ -1,119 +1,428 @@
 ---
-titleFull: "ISC2 Tampa Bay – Connecting Tampa Bay's Information Security Professionals"
+titleFull: "ISC2 Tampa Bay - Connecting Tampa Bay's Information Security Professionals"
 description: "ISC2 Tampa Bay Chapter connects information security professionals in the Tampa Bay area through networking, education, and community events."
 layout: base.njk
 ---
 
-  <!-- Hero -->
-  <section class="hero">
-    <div class="container hero-content">
-      <div class="hero-badge">Tampa Bay's #1 InfoSec Community</div>
-      <h1>Connecting Tampa Bay's <span>Information Security</span> Professionals</h1>
-      <p class="hero-subtitle">We're 300+ cybersecurity professionals who meet quarterly, run hands-on training, and host <a href="https://bsidestampa.net" style="color:var(--green-light);text-decoration:underline;text-underline-offset:3px;">BSides Tampa</a> every year.</p>
-      <div class="hero-actions">
-        <a href="/membership/" class="btn">Become a Member</a>
-        <a href="/events/" class="btn-outline btn-outline--light">View Events →</a>
-      </div>
-    </div>
-  </section>
+  {% set chapterUpcoming = [] %}
+  {% set secondaryUpcoming = [] %}
+  {% for event in events | sortByDate %}
+    {% if event.date | isFuture %}
+      {% if event.isExternal %}
+        {% set secondaryUpcoming = (secondaryUpcoming.push(event), secondaryUpcoming) %}
+      {% else %}
+        {% if chapterUpcoming.length == 0 %}
+          {% set chapterUpcoming = (chapterUpcoming.push(event), chapterUpcoming) %}
+        {% else %}
+          {% set secondaryUpcoming = (secondaryUpcoming.push(event), secondaryUpcoming) %}
+        {% endif %}
+      {% endif %}
+    {% endif %}
+  {% endfor %}
 
-  <!-- Stats Bar -->
-  <section class="stats-bar">
+  {% set generalUpdates = [] %}
+  {% for u in updates %}
+    {% if u.level != "critical" %}
+      {% set generalUpdates = (generalUpdates.push(u), generalUpdates) %}
+    {% endif %}
+  {% endfor %}
+
+  <!-- Magazine Feature Hero: Visual Poster + Calm Editorial Typography -->
+  <section class="mag-hero" id="next-event">
     <div class="container">
-      <div class="stat">
-        <span class="stat-number">300+</span>
-        <span class="stat-label">Active Members</span>
-      </div>
-      <div class="stat">
-        <span class="stat-number">10+</span>
-        <span class="stat-label">Years Active</span>
-      </div>
-      <div class="stat">
-        <span class="stat-number">6+</span>
-        <span class="stat-label">Events Per Year</span>
-      </div>
-      <div class="stat">
-        <span class="stat-number">501(c)(3)</span>
-        <span class="stat-label">Nonprofit</span>
-      </div>
-    </div>
-  </section>
-
-  <!-- About Split Section -->
-  <section class="split-section" id="main-content">
-    <div class="container split-grid">
-      <div class="split-text">
-        <span class="section-label">Who We Are</span>
-        <h2>Tampa Bay's Home for InfoSec Professionals</h2>
-        <p>The ISC2 Tampa Bay Chapter brings together information security professionals across the West-Central Florida area. Whether you hold a CISSP, SSCP, or are just getting started in cybersecurity, our chapter offers quarterly meetings, hands-on training, and a community that helps you grow.</p>
-        <p>We're also the official host of the annual <a href="https://bsidestampa.net"><strong>BSides Tampa</strong></a> conference.</p>
-        <a href="/about/" class="text-link">Learn more about us →</a>
-      </div>
-      <div class="split-media">
-        <div class="photo-collage">
-          <img src="/images/meeting2.jpeg" alt="ISC2 Tampa Bay chapter meeting" class="animate-on-scroll">
-          <img src="/images/meeting1.jpeg" alt="ISC2 Tampa Bay chapter event" class="animate-on-scroll">
-          <img src="/images/meeting3.jpeg" alt="ISC2 Tampa Bay chapter networking" class="animate-on-scroll">
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- What to Expect -->
-  <section class="features-section">
-    <div class="container">
-      <div class="section-heading">
-        <span class="section-label">What to Expect</span>
-        <h2>A Typical Chapter Meeting</h2>
-      </div>
-      <div class="features">
-        <div class="feature-card animate-on-scroll">
-          <div class="feature-icon">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.06 22.99h1.66c.84 0 1.53-.64 1.63-1.46L23 5.05h-5V1h-1.97v4.05h-4.97l.3 2.34c1.71.47 3.31 1.32 4.27 2.26 1.44 1.42 2.43 2.89 2.43 5.29v8.05zM1 21.99V21h15.03v.99c0 .55-.45 1-1.01 1H2.01c-.56 0-1.01-.45-1.01-1zm15.03-7c0-4.5-6.97-5-9.03-5h-1v7h1c2.06 0 9.03-.5 9.03-5zM1.02 17h15v2h-15z"/></svg>
-          </div>
-          <h3>Breakfast & Check-in</h3>
-          <p>Arrive to complimentary breakfast and snacks while you connect with fellow security professionals.</p>
-        </div>
-        <div class="feature-card animate-on-scroll">
-          <div class="feature-icon">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H6l-2 2V4h16v12z"/></svg>
-          </div>
-          <h3>Presentations & Talks</h3>
-          <p>Two speaking sessions featuring industry experts on current cybersecurity topics, with officer updates in between.</p>
-        </div>
-        <div class="feature-card animate-on-scroll">
-          <div class="feature-icon">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>
-          </div>
-          <h3>Networking & Lunch</h3>
-          <p>Midday break with a provided lunch. Honestly the best part. This is where you actually get to know people.</p>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- Upcoming Events -->
-  <section class="upcoming-preview">
-    <div class="container" id="home-events-dynamic">
-      <span class="section-label" style="text-align:center;display:block;">Coming Up</span>
-      <h2>Upcoming Events</h2>
-      {% set eventCount = 0 %}
-      {% for event in events | sortByDate %}
-        {% if event.date | isFuture and eventCount < 2 %}
-          {% set eventCount = eventCount + 1 %}
-          <div class="upcoming-card animate-on-scroll">
-            <div class="upcoming-date">
-              <span class="upcoming-month">{{ event.date | dateMonth }}</span>
-              <span class="upcoming-day">{{ event.date | dateDay }}</span>
+      <div id="home-events-dynamic" data-linkedin="{{ site.social.linkedin }}">
+        {% if chapterUpcoming.length %}
+          {% set featured = chapterUpcoming[0] %}
+          <article class="mag-feature-grid">
+            <!-- Left: Visual Poster / Event Flyer -->
+            <div class="mag-poster-col">
+              {% if featured.image %}
+                <div class="mag-poster-frame mag-poster-frame--flyer">
+                  <div class="mag-poster-pills">
+                    <span class="mag-pill mag-pill--green">Next Meeting · {{ featured.date | dateMonth }} {{ featured.date | dateDay }}</span>
+                    {% if featured.cpeCredits %}<span class="mag-pill mag-pill--glass">{{ featured.cpeCredits }}</span>{% endif %}
+                  </div>
+                  <button type="button" class="mag-flyer-trigger js-open-lightbox" data-src="{{ featured.image }}" data-alt="{{ featured.title }} flyer" title="Click to enlarge flyer">
+                    <img src="{{ featured.image }}" alt="{{ featured.title }} flyer" class="mag-flyer-img">
+                    <span class="mag-flyer-zoom">Enlarge Flyer ↗</span>
+                  </button>
+                  <div class="mag-countdown-strip js-event-countdown" data-date="{{ featured.date }}" data-start-time="{{ featured.startTime }}">
+                    <span class="mag-countdown-dot" aria-hidden="true"></span>
+                    <span class="mag-countdown-label">T-MINUS</span>
+                    <span class="mag-countdown-value">LOADING...</span>
+                  </div>
+                </div>
+              {% else %}
+                <div class="mag-poster-frame mag-poster-frame--editorial">
+                  <img src="/images/meeting2.jpeg" alt="ISC2 Tampa Bay chapter meeting" class="mag-poster-bg" aria-hidden="true">
+                  <div class="mag-poster-scrim" aria-hidden="true"></div>
+                  <div class="mag-poster-overlay">
+                    <div class="mag-poster-pills">
+                      <span class="mag-pill mag-pill--green">Next Meeting · {{ featured.date | dateMonth }} {{ featured.date | dateDay }}</span>
+                      {% if featured.cpeCredits %}<span class="mag-pill mag-pill--glass">{{ featured.cpeCredits }}</span>{% endif %}
+                    </div>
+                    <div class="mag-poster-caption">
+                      <div class="mag-poster-kicker">UPCOMING CHAPTER MEETING · IN PERSON</div>
+                      <div class="mag-poster-headline">{{ featured.title }}</div>
+                      <div class="mag-countdown-inline js-event-countdown" data-date="{{ featured.date }}" data-start-time="{{ featured.startTime }}">
+                        <span class="mag-countdown-dot" aria-hidden="true"></span>
+                        <span class="mag-countdown-label">T-MINUS</span>
+                        <span class="mag-countdown-value">LOADING...</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              {% endif %}
+              <div class="mag-chapter-card" aria-label="Chapter at a glance">
+                <div class="mag-chapter-stats">
+                  <div class="mag-stat"><strong>300+</strong><span>Active Members</span></div>
+                  <div class="mag-stat"><strong>Est. 2011</strong><span>1st ISC2 Chapter</span></div>
+                  <div class="mag-stat"><strong>$20 / yr</strong><span>Annual Dues</span></div>
+                </div>
+                <p class="mag-chapter-note">First-timers and member guests are welcome to try a meeting before joining.</p>
+                <div class="mag-chapter-links">
+                  <a href="/membership/" class="text-link">Join for $20/yr →</a>
+                  <a href="/resources/" class="text-link">Past Talks &amp; Slides →</a>
+                </div>
+              </div>
             </div>
-            <div class="upcoming-info">
-              <h3>{{ event.title }}</h3>
-              <p>{{ event | formatEventTime }} · {{ event.location }}</p>
+
+            <!-- Right: Editorial Details, Speakers, Actions & Sponsors -->
+            <div class="mag-content-col">
+              <div class="mag-kicker">
+                <span class="mag-live-dot" aria-hidden="true"></span>
+                Next Chapter Meeting · First-Timers &amp; Guests Welcome
+              </div>
+              <h1 class="mag-title">{{ featured.title }}</h1>
+
+              <div class="mag-meta-row">
+                <span class="mag-meta-chip">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                  {{ featured.date | dateFormatLong }} · {{ featured | formatEventTime }}
+                </span>
+                <a href="https://www.google.com/maps/search/?api=1&query={{ featured.location | urlencode }}" target="_blank" rel="noopener" class="mag-meta-chip mag-meta-chip--link" title="Open venue in Google Maps">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                  {{ featured.location }} ↗
+                </a>
+              </div>
+
+              {% if featured.description %}
+                <p class="mag-lead">{{ featured.description }}</p>
+              {% endif %}
+
+              {% if featured.parkingInfo %}
+                <p class="mag-logistics-note">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+                  <span>{{ featured.parkingInfo }}</span>
+                </p>
+              {% endif %}
+
+              {% if featured.presentations and featured.presentations.length %}
+                <div class="mag-speakers-block">
+                  <div class="mag-sublabel">Featured Speakers</div>
+                  <div class="mag-speakers-grid">
+                    {% for pres in featured.presentations %}
+                      <div class="mag-speaker-item">
+                        {% if pres.image %}
+                          <img class="mag-speaker-avatar" src="{{ pres.image }}" alt="{{ pres.speaker or pres.title }}">
+                        {% else %}
+                          <div class="mag-speaker-avatar mag-speaker-avatar--initials" aria-hidden="true">{{ (pres.speaker or pres.title) | initials }}</div>
+                        {% endif %}
+                        <div class="mag-speaker-info">
+                          {% if pres.speaker %}
+                            <div class="mag-speaker-name">
+                              {% if pres.linkedin %}
+                                <a href="{{ pres.linkedin }}" target="_blank" rel="noopener">{{ pres.speaker }}</a>
+                              {% else %}
+                                {{ pres.speaker }}
+                              {% endif %}
+                            </div>
+                          {% endif %}
+                          <div class="mag-speaker-talk">{{ pres.title }}</div>
+                        </div>
+                      </div>
+                    {% endfor %}
+                  </div>
+                </div>
+              {% endif %}
+
+              <div class="mag-actions">
+                {% if featured.rsvpEnabled !== false %}
+                  <button type="button" class="btn btn--pill js-open-rsvp"
+                    data-event-id="{{ featured.id or '' }}"
+                    data-title="{{ featured.title }}"
+                    data-meta="{{ featured.date | dateFormatLong }} · {{ featured | formatEventTime }} · {{ featured.location }}">
+                    RSVP Now
+                  </button>
+                {% endif %}
+                {% if featured.url %}
+                  <a href="{{ featured.url }}" target="_blank" rel="noopener" class="btn-outline-pill">Event Details ↗</a>
+                {% endif %}
+                <button type="button" class="btn-outline-pill js-add-to-cal"
+                  data-title="{{ featured.title }}"
+                  data-date="{{ featured.date }}"
+                  data-end-date="{{ featured.endDate or '' }}"
+                  data-start-time="{{ featured.startTime }}"
+                  data-end-time="{{ featured.endTime }}"
+                  data-location="{{ featured.location }}"
+                  data-description="{{ featured.description or '' }}">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                  Add to Calendar
+                </button>
+                <a href="/events/" class="mag-text-cta">All Events →</a>
+              </div>
+
+              {% if featured.sponsors and featured.sponsors.length %}
+                <div class="mag-sponsors-bar">
+                  <span class="mag-sponsors-label">Supported by</span>
+                  <div class="mag-sponsors-items">
+                    {% for sp in featured.sponsors %}
+                      <div class="mag-sponsor-chip">
+                        {% if sp.logo %}
+                          <img src="{{ sp.logo }}" alt="{{ sp.name }}" class="mag-sponsor-logo">
+                        {% endif %}
+                        {% if sp.url %}
+                          <a href="{{ sp.url }}" target="_blank" rel="noopener">{{ sp.name }} ↗</a>
+                        {% else %}
+                          <span>{{ sp.name }}</span>
+                        {% endif %}
+                      </div>
+                    {% endfor %}
+                  </div>
+                </div>
+              {% endif %}
+            </div>
+          </article>
+        {% else %}
+          <div class="mag-feature-grid">
+            <div class="mag-poster-col">
+              <div class="mag-poster-frame mag-poster-frame--editorial">
+                <img src="/images/meeting2.jpeg" alt="ISC2 Tampa Bay chapter meeting" class="mag-poster-bg" aria-hidden="true">
+                <div class="mag-poster-scrim" aria-hidden="true"></div>
+                <div class="mag-poster-overlay">
+                  <div class="mag-poster-pills">
+                    <span class="mag-pill mag-pill--green">Quarterly Meetings</span>
+                    <span class="mag-pill mag-pill--glass">Est. 2011</span>
+                  </div>
+                  <div class="mag-poster-caption">
+                    <div class="mag-poster-kicker">WEST-CENTRAL FLORIDA</div>
+                    <div class="mag-poster-headline">Connecting Tampa Bay's InfoSec Community</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="mag-content-col">
+              <div class="mag-kicker">
+                <span class="mag-live-dot" aria-hidden="true"></span>
+                ISC2 Tampa Bay Chapter · 501(c)(3) Nonprofit
+              </div>
+              <h1 class="mag-title">Tampa Bay's Home for Information Security Practitioners.</h1>
+              <p class="mag-lead">We meet quarterly in the Tampa Bay area for practitioner talks, Group A CPE credits, networking, and our annual BSides Tampa conference. Our next meeting date will be posted soon.</p>
+              <div class="mag-actions">
+                <a href="/membership/" class="btn btn--pill">Become a Member</a>
+                <a href="/resources/" class="btn-outline-pill">Browse Past Talks</a>
+                <a href="/events/" class="mag-text-cta">Past Events →</a>
+              </div>
             </div>
           </div>
         {% endif %}
-      {% endfor %}
-      <a href="/events/" class="text-link" style="display:inline-flex;margin-top:20px;">View All Events →</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Borderless 3-Column Newsroom Strip (Latest News + Community Events) -->
+  <section class="newsroom-section" id="home-updates-section"{% if not generalUpdates.length and not secondaryUpcoming.length %} hidden{% endif %}>
+    <div class="container" id="home-updates-dynamic">
+      <div class="newsroom-header">
+        <div>
+          <span class="section-label">Latest News &amp; Community</span>
+          <h2>Chapter Dispatch</h2>
+        </div>
+        <div class="newsroom-header-links">
+          <a href="/updates/" class="text-link">All Updates →</a>
+          <a href="/events/" class="text-link">Full Calendar →</a>
+        </div>
+      </div>
+      <div class="newsroom-grid">
+        {% set shown = 0 %}
+        {% for u in generalUpdates %}
+          {% if shown < 2 or (shown < 3 and not secondaryUpcoming.length) %}
+            {% set shown = shown + 1 %}
+            <article class="newsroom-item{% if u.pinned %} newsroom-item--green{% else %} newsroom-item--slate{% endif %}">
+              <div class="newsroom-meta">
+                <span>{{ u.date | dateFormatLong }}</span>
+                <span>·</span>
+                <span>{% if u.pinned %}Pinned Update{% else %}Chapter News{% endif %}</span>
+              </div>
+              <h3 class="newsroom-title">
+                {% if u.link_url %}
+                  <a href="{{ u.link_url }}"{% if u.link_url.startsWith("http") %} target="_blank" rel="noopener"{% endif %}>{{ u.title }}</a>
+                {% else %}
+                  {{ u.title }}
+                {% endif %}
+              </h3>
+              {% if u.body %}
+                <p class="newsroom-body">{{ u.body }}</p>
+              {% endif %}
+              {% if u.link_url %}
+                <a href="{{ u.link_url }}"{% if u.link_url.startsWith("http") %} target="_blank" rel="noopener"{% endif %} class="text-link newsroom-link">{{ u.link_text or "Read more" }} →</a>
+              {% endif %}
+            </article>
+          {% endif %}
+        {% endfor %}
+
+        {% for ev in secondaryUpcoming | sortByDate %}
+          {% if shown < 3 %}
+            {% set shown = shown + 1 %}
+            <article class="newsroom-item{% if ev.isExternal %} newsroom-item--amber{% else %} newsroom-item--green{% endif %}">
+              <div class="newsroom-meta">
+                <span>{{ ev.date | dateMonth }} {{ ev.date | dateDay }}</span>
+                <span>·</span>
+                <span>{% if ev.isExternal %}{{ ev.hostOrg or "Sister Group" }}{% else %}Also Coming Up{% endif %}</span>
+              </div>
+              <h3 class="newsroom-title">
+                {% if ev.url %}
+                  <a href="{{ ev.url }}" target="_blank" rel="noopener">{{ ev.title }} ↗</a>
+                {% else %}
+                  <a href="/events/">{{ ev.title }}</a>
+                {% endif %}
+              </h3>
+              <p class="newsroom-body">{{ ev.description or (ev | formatEventTime + " at " + ev.location) }}</p>
+              <a href="{{ ev.url or '/events/' }}"{% if ev.url %} target="_blank" rel="noopener"{% endif %} class="text-link newsroom-link">{% if ev.isExternal %}Event Details ↗{% else %}View on Calendar →{% endif %}</a>
+            </article>
+          {% endif %}
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+
+  <!-- Secondary Upcoming Events Bar (Dynamic container for overflow external/community events) -->
+  <section class="more-events-bar" id="home-more-events-section"{% if secondaryUpcoming.length <= 1 %} hidden{% endif %}>
+    <div class="container" id="home-more-events-dynamic">
+      {% if secondaryUpcoming.length > 1 %}
+        <span class="more-events-label">More on the Radar</span>
+        <div class="more-events-items">
+          {% for ev in secondaryUpcoming | sortByDate %}
+            {% if loop.index0 >= 1 and loop.index0 < 4 %}
+              <div class="more-event-pill{% if ev.isExternal %} more-event-pill--community{% endif %}">
+                <span class="more-event-date">{{ ev.date | dateMonth }} {{ ev.date | dateDay }}</span>
+                {% if ev.isExternal %}<span class="more-event-host">{{ ev.hostOrg or "Community" }}</span>{% endif %}
+                <span class="more-event-title">{{ ev.title }}</span>
+                {% if ev.url %}
+                  <a href="{{ ev.url }}" target="_blank" rel="noopener" class="text-link">Details ↗</a>
+                {% endif %}
+              </div>
+            {% endif %}
+          {% endfor %}
+        </div>
+      {% endif %}
+    </div>
+  </section>
+
+  <!-- Who We Are + Interactive Quarterly Meeting Walkthrough -->
+  <section class="split-section editorial-band">
+    <div class="container">
+      <div class="split-grid">
+        <div class="split-text">
+          <span class="section-label">Who We Are</span>
+          <h2>Tampa Bay's Home for InfoSec Professionals</h2>
+          <p>Founded in 2011 as the first ISC2 chapter ever created, the ISC2 Tampa Bay Chapter brings together security practitioners, engineers, analysts, leaders, and students across West-Central Florida. Annual chapter dues are only <strong>$20/year</strong> (no ISC2 certification required), and first-timers or guests of members are always welcome to try a meeting before joining.</p>
+          <p>Every quarterly meeting pairs complimentary breakfast and lunch with two real-world technical talks from working practitioners, chapter news, an open hiring/job mic, and Group A CPE credits.</p>
+          <a href="/about/" class="text-link">Meet our leadership &amp; chapter history →</a>
+        </div>
+        <div class="split-media">
+          <div class="photo-collage">
+            <img src="/images/meeting2.jpeg" alt="ISC2 Tampa Bay chapter meeting" class="animate-on-scroll">
+            <img src="/images/meeting1.jpeg" alt="ISC2 Tampa Bay chapter event" class="animate-on-scroll">
+            <img src="/images/meeting3.jpeg" alt="ISC2 Tampa Bay chapter networking" class="animate-on-scroll">
+          </div>
+        </div>
+      </div>
+
+      <div class="meeting-pillars">
+        <div class="pillar-item animate-on-scroll">
+          <div class="feature-icon">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.06 22.99h1.66c.84 0 1.53-.64 1.63-1.46L23 5.05h-5V1h-1.97v4.05h-4.97l.3 2.34c1.71.47 3.31 1.32 4.27 2.26 1.44 1.42 2.43 2.89 2.43 5.29v8.05zM1 21.99V21h15.03v.99c0 .55-.45 1-1.01 1H2.01c-.56 0-1.01-.45-1.01-1zm15.03-7c0-4.5-6.97-5-9.03-5h-1v7h1c2.06 0 9.03-.5 9.03-5zM1.02 17h15v2h-15z"/></svg>
+          </div>
+          <div>
+            <h3>Breakfast &amp; Check-in</h3>
+            <p>Start with coffee, breakfast, and relaxed hallway conversations before talks kick off.</p>
+          </div>
+        </div>
+        <div class="pillar-item animate-on-scroll">
+          <div class="feature-icon">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H6l-2 2V4h16v12z"/></svg>
+          </div>
+          <div>
+            <h3>Technical Talks &amp; CPEs</h3>
+            <p>Two practitioner-led sessions on real-world security topics, submitted for Group A CPE credit.</p>
+          </div>
+        </div>
+        <div class="pillar-item animate-on-scroll">
+          <div class="feature-icon">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>
+          </div>
+          <div>
+            <h3>Networking &amp; Lunch</h3>
+            <p>Complimentary lunch, sponsor tables, hiring shoutouts, and genuine local connections.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Interactive First-Timer Quarterly Meeting Schedule -->
+      <div class="meeting-schedule meeting-schedule--interactive" id="interactive-schedule">
+        <div class="meeting-schedule-header">
+          <div>
+            <span class="section-label" style="margin:0;">First Time Attending?</span>
+            <h3>Inside a Typical Quarterly Meeting</h3>
+          </div>
+          <span class="schedule-hint-mono">CLICK ANY BLOCK TO INSPECT</span>
+        </div>
+        <div class="schedule-steps" role="tablist" aria-label="Typical quarterly meeting timeline">
+          <button type="button" class="schedule-step is-active" role="tab" aria-selected="true"
+            data-tip-tag="09:30 AM · ARRIVAL"
+            data-tip-title="Easy Check-in, Free Parking & Coffee"
+            data-tip-body="Doors open early at Stetson University Tampa Law Center (free parking on site). Grab breakfast and coffee, check in at the front table, and drop your ISC2 ID if you want us to auto-submit your Group A CPEs.">
+            <span class="schedule-time">09:30 AM</span>
+            <span class="schedule-label">Doors Open &amp; Breakfast</span>
+          </button>
+          <button type="button" class="schedule-step" role="tab" aria-selected="false"
+            data-tip-tag="10:00 AM · SESSION 01"
+            data-tip-title="Chapter Welcome & First Technical Talk"
+            data-tip-body="Quick hello from chapter officers followed by a 50-minute practitioner deep dive (threat intel, cloud, detection engineering, AI security, GRC) with live Q&A. Zero sales pitches.">
+            <span class="schedule-time">10:00 AM</span>
+            <span class="schedule-label">Welcome &amp; First Talk</span>
+          </button>
+          <button type="button" class="schedule-step" role="tab" aria-selected="false"
+            data-tip-tag="11:15 AM · COMMUNITY & LUNCH"
+            data-tip-title="Officer Updates, Hiring Mic & Lunch"
+            data-tip-body="BSides Tampa news, open volunteer roles, and an open mic for anyone hiring or looking for their next InfoSec role in Tampa Bay, followed by complimentary lunch and sponsor chats.">
+            <span class="schedule-time">11:15 AM</span>
+            <span class="schedule-label">Officer Updates &amp; Lunch</span>
+          </button>
+          <button type="button" class="schedule-step" role="tab" aria-selected="false"
+            data-tip-tag="12:30 PM · SESSION 02"
+            data-tip-title="Second Technical Talk & Q&A"
+            data-tip-body="Our afternoon session brings a second local or visiting practitioner to the stage. Slides and links are posted afterward in our Past Talks & Slides archive.">
+            <span class="schedule-time">12:30 PM</span>
+            <span class="schedule-label">Second Talk &amp; Q&amp;A</span>
+          </button>
+          <button type="button" class="schedule-step" role="tab" aria-selected="false"
+            data-tip-tag="02:00 PM · HALLWAY TRACK"
+            data-tip-title="Wrap-Up, CPEs & Hallway Track"
+            data-tip-body="Stick around to chat with speakers, swap LinkedIn profiles, or jump into the chapter Discord. Group A CPEs are submitted to ISC2 for active members who checked in.">
+            <span class="schedule-time">02:00 PM</span>
+            <span class="schedule-label">Wrap-Up &amp; Networking</span>
+          </button>
+        </div>
+        <div class="schedule-detail-panel" id="schedule-detail-panel" role="tabpanel">
+          <div class="schedule-detail-tag" id="schedule-tip-tag">09:30 AM · ARRIVAL</div>
+          <div class="schedule-detail-content">
+            <strong id="schedule-tip-title">Easy Check-in, Free Parking &amp; Coffee</strong>
+            <p id="schedule-tip-body">Doors open early at Stetson University Tampa Law Center (free parking on site). Grab breakfast and coffee, check in at the front table, and drop your ISC2 ID if you want us to auto-submit your Group A CPEs.</p>
+          </div>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -122,23 +431,23 @@ layout: base.njk
     <div class="container">
       <div class="scholarship-callout-inner">
         <div class="scholarship-callout-text">
-          <span class="section-label">Save the date</span>
+          <span class="section-label">Annual Conference</span>
           <h2>BSides Tampa 2027</h2>
-          <p>BSides Tampa is the chapter's annual security conference. Talks, workshops, CTF, villages. The 14th year is Saturday, April 17, 2027. More information coming soon.</p>
-          <a href="https://bsidestampa.net" target="_blank" rel="noopener" class="btn">Visit bsidestampa.net</a>
+          <p>We are the official host of Tampa Bay's annual community security conference featuring practitioner talks, hands-on workshops, CTF, and villages. Our 14th year lands on Saturday, April 17, 2027.</p>
+          <a href="https://bsidestampa.net" target="_blank" rel="noopener" class="btn btn--pill">Visit bsidestampa.net ↗</a>
         </div>
         <div class="scholarship-callout-stats">
           <div class="scholarship-highlight-card">
             <div class="scholarship-highlight-number">Apr 17</div>
-            <div class="scholarship-highlight-label">Saturday</div>
+            <div class="scholarship-highlight-label">Saturday, 2027</div>
           </div>
           <div class="scholarship-highlight-card">
             <div class="scholarship-highlight-number">14th</div>
-            <div class="scholarship-highlight-label">Annual conference</div>
+            <div class="scholarship-highlight-label">Annual Conference</div>
           </div>
           <div class="scholarship-highlight-card">
-            <div class="scholarship-highlight-number">TBA</div>
-            <div class="scholarship-highlight-label">Venue &amp; tickets</div>
+            <div class="scholarship-highlight-number">CTF+</div>
+            <div class="scholarship-highlight-label">Talks &amp; Villages</div>
           </div>
         </div>
       </div>
@@ -149,66 +458,83 @@ layout: base.njk
   <section class="content-section engage-callout">
     <div class="container">
       <div class="section-heading">
-        <span class="section-label">More than meetings</span>
-        <h2>Two more places to look</h2>
-        <p class="section-intro section-intro--centered">Whether you're prepping for a cert or looking for somewhere to contribute, here's where to start.</p>
+        <span class="section-label">Explore the Chapter</span>
+        <h2>More Than Quarterly Meetings</h2>
+        <p class="section-intro section-intro--centered">Catch up on past decks, jump into an open chapter role, or support our local security community.</p>
       </div>
-      <div class="features features--two">
-        <a href="/learn/" class="feature-card feature-card--link animate-on-scroll">
+      <div class="features">
+        <a href="/resources/" class="feature-card feature-card--link animate-on-scroll">
           <div class="feature-icon">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13.18v4L12 21l7-3.82v-4L12 17l-7-3.82zM12 3L1 9l11 6 9-4.91V17h2V9L12 3z"/></svg>
           </div>
-          <h3>Learn</h3>
-          <p>Past talks and decks, study groups we're starting up, and how chapter events add up to CPEs.</p>
-          <span class="feature-card-cta">Go to Learn →</span>
+          <h3>Past Slides &amp; CPEs</h3>
+          <p>Browse slide decks and recordings from past chapter meetings, plus see how meetings count toward Group A CPEs.</p>
+          <span class="feature-card-cta">Browse Resources →</span>
         </a>
-        <a href="/get-involved/" class="feature-card feature-card--link animate-on-scroll">
+        <a href="/volunteer/" class="feature-card feature-card--link animate-on-scroll">
           <div class="feature-icon">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>
           </div>
-          <h3>Get Involved</h3>
-          <p>Volunteer, speak, mentor, or sponsor. More than showing up once a quarter.</p>
-          <span class="feature-card-cta">Get Involved →</span>
+          <h3>Volunteer &amp; Open Roles</h3>
+          <p>Apply for an open board, committee, or event role, or submit a talk proposal for an upcoming meeting.</p>
+          <span class="feature-card-cta">See Open Roles →</span>
+        </a>
+        <a href="/sponsorship/" class="feature-card feature-card--link animate-on-scroll">
+          <div class="feature-icon">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+          </div>
+          <h3>Sponsor a Meeting</h3>
+          <p>Put your organization in front of 300+ Tampa Bay security professionals while supporting a 501(c)(3) nonprofit.</p>
+          <span class="feature-card-cta">Sponsorship Info →</span>
         </a>
       </div>
     </div>
   </section>
 
-  <!-- CTA Banner -->
-  <section class="cta-banner">
+  <!-- Stay Connected (Homepage Community Hub) -->
+  <section class="stay-connected stay-connected--white" id="stay-connected">
     <div class="container">
-      <h2>Come to a meeting.</h2>
-      <p class="cta-subtitle">Membership is $20/year. You don't have to be an ISC2 member to show up.</p>
-      <div class="cta-banner-actions">
-        <a href="/membership/" class="btn">Become a Member</a>
-        <a href="/volunteer/" class="btn-outline btn-outline--light">Volunteer</a>
+      <div class="section-heading">
+        <span class="section-label">Stay Connected</span>
+        <h2>How We Stay in Touch</h2>
+        <p class="section-intro section-intro--centered">Between meetings, the chapter lives here:</p>
       </div>
-    </div>
-  </section>
+      <div class="features">
+        <a href="{{ site.social.linkedin }}" target="_blank" rel="noopener" class="feature-card feature-card--link feature-card--primary animate-on-scroll">
+          <span class="primary-badge">Primary</span>
+          <div class="feature-icon">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 3a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h14m-.5 15.5v-5.3a3.26 3.26 0 00-3.26-3.26c-.85 0-1.84.52-2.32 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 011.4 1.4v4.93h2.79M6.88 8.56a1.68 1.68 0 001.68-1.68c0-.93-.75-1.69-1.68-1.69a1.69 1.69 0 00-1.69 1.69c0 .93.76 1.68 1.69 1.68m1.39 9.94v-8.37H5.5v8.37h2.77z"/></svg>
+          </div>
+          <h3>LinkedIn</h3>
+          <p>Event announcements, speaker spotlights, and chapter news.</p>
+          <span class="feature-card-cta">Follow on LinkedIn →</span>
+        </a>
 
-  <!-- Mission -->
-  <section class="mission">
-    <div class="container">
-      <span class="section-label">Our Mission</span>
-      <h2>Mission <span>Driven</span></h2>
-      <p>We help security professionals in the Tampa Bay area stay sharp and stay connected. We do that through quarterly meetings, training events, and BSides Tampa.</p>
-      <div class="callout">
-        <p style="margin:0;"><a href="https://bsidestampa.net"><strong>BSides Tampa</strong></a>: We host Tampa Bay's annual security conference. Talks, workshops, CTF, and a lot of people who care about the same stuff you do.</p>
+        <a href="https://discord.com/invite/kr6ZMTv8tg" target="_blank" rel="noopener" class="feature-card feature-card--link animate-on-scroll">
+          <div class="feature-icon">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.317 4.37a19.791 19.791 0 00-4.885-1.515.074.074 0 00-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 00-5.487 0 12.64 12.64 0 00-.617-1.25.077.077 0 00-.079-.037A19.736 19.736 0 003.677 4.37a.07.07 0 00-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 00.031.057 19.9 19.9 0 005.993 3.03.078.078 0 00.084-.028 14.09 14.09 0 001.226-1.994.076.076 0 00-.041-.106 13.107 13.107 0 01-1.872-.892.077.077 0 01-.008-.128 10.2 10.2 0 00.372-.292.074.074 0 01.077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 01.078.01c.12.098.246.198.373.292a.077.077 0 01-.006.127 12.299 12.299 0 01-1.873.892.077.077 0 00-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 00.084.028 19.839 19.839 0 006.002-3.03.077.077 0 00.032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 00-.031-.029zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/></svg>
+          </div>
+          <h3>Discord</h3>
+          <p>Day-to-day chat. Ask questions, share jobs, and help plan upcoming events.</p>
+          <span class="feature-card-cta">Join the Discord →</span>
+        </a>
+
+        <div class="feature-card feature-card--form animate-on-scroll">
+          <div class="feature-icon">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/></svg>
+          </div>
+          <h3>Email Announcements</h3>
+          <p>Occasional email for meeting reminders, BSides news, and chapter announcements.</p>
+          <form class="subscribe-form" data-source="website" novalidate>
+            <label for="footerSubscribeEmail" class="sr-only">Email address</label>
+            <div class="subscribe-form-row">
+              <input type="email" id="footerSubscribeEmail" name="email" placeholder="your@email.com" autocomplete="email" required>
+              <button type="submit" class="btn subscribe-submit">Subscribe</button>
+            </div>
+            <div class="cf-turnstile" data-sitekey="{{ site.turnstile.siteKey }}" data-size="flexible"></div>
+            <p class="subscribe-feedback" role="status" aria-live="polite"></p>
+          </form>
+        </div>
       </div>
-      <div class="focus-areas">
-        <span class="focus-pill">Network Security</span>
-        <span class="focus-pill">Cloud Security</span>
-        <span class="focus-pill">Penetration Testing</span>
-        <span class="focus-pill">Digital Forensics</span>
-        <span class="focus-pill">Red Team / Blue Team</span>
-        <span class="focus-pill">Data Privacy</span>
-        <span class="focus-pill">Software Security</span>
-        <span class="focus-pill">CTF Competitions</span>
-        <span class="focus-pill">Malware Analysis</span>
-        <span class="focus-pill">Social Engineering</span>
-        <span class="focus-pill">Healthcare IT Security</span>
-        <span class="focus-pill">CISSP &amp; SSCP Training</span>
-      </div>
-      <p class="mission-note">The Tampa Bay chapter of ISC2 is a registered 501(c)(3) educational non-profit. All donations are tax deductible under section 501(c)(3) of the Internal Revenue Code.</p>
     </div>
   </section>

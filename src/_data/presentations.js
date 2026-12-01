@@ -18,7 +18,7 @@ module.exports = async function () {
   }
 
   // Fallback: read static JSON
-  const jsonPath = path.join(__dirname, 'presentations.json');
+  const jsonPath = path.join(__dirname, '..', '_fallbacks', 'presentations.json');
   if (fs.existsSync(jsonPath)) {
     return JSON.parse(fs.readFileSync(jsonPath, 'utf-8'));
   }

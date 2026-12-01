@@ -3,9 +3,10 @@
   "url": "https://isc2chapter-tampabay.org",
   "email": "membership@isc2chapter-tampabay.org",
   "logo": "/images/Chapter-logo-Rebrand-NAR-Region_Chapter-Tampa-Bay-Logo-Rebrand-Horizontal-Black.png",
+  "logoDark": "/images/Chapter-logo-Tampa-Bay-Horizontal-White.png",
   "description": "The ISC2 Tampa Bay Chapter connects cybersecurity professionals across West-Central Florida through quarterly meetings, hands-on training, and the annual BSides Tampa conference. A 501(c)(3) nonprofit open to all security practitioners.",
   "social": {
-    "linkedin": "https://www.linkedin.com/company/-isc-2-tampa-bay-chapter/"
+    "linkedin": "https://www.linkedin.com/company/isc2-tampa-bay-chapter/"
   },
   "turnstile": {
     "siteKey": "0x4AAAAAAC8n0sVBl7WxqBNQ"

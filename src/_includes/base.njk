@@ -1,40 +1,154 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>{% if titleFull %}{{ titleFull }}{% else %}{{ title }} – {{ site.name }}{% endif %}</title>
+  <title>{% if titleFull %}{{ titleFull }}{% else %}{{ title }} - {{ site.name }}{% endif %}</title>
   <meta name="description" content="{{ description }}">
-  <meta property="og:title" content="{% if titleFull %}{{ titleFull }}{% else %}{{ title }} – {{ site.name }}{% endif %}">
+  <meta property="og:title" content="{% if titleFull %}{{ titleFull }}{% else %}{{ title }} - {{ site.name }}{% endif %}">
   <meta property="og:description" content="{{ description }}">
   <meta property="og:type" content="website">
   <meta property="og:url" content="{{ site.url }}{{ page.url }}">
   <meta property="og:image" content="{{ site.url }}{{ site.logo }}">
   <meta property="og:site_name" content="{{ site.name }}">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('isc2-theme');
+        var theme = saved === 'dark' ? 'dark' : 'light';
+        document.documentElement.setAttribute('data-theme', theme);
+      } catch (e) {
+        document.documentElement.setAttribute('data-theme', 'light');
+      }
+    })();
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/css/style.css?v=20260307">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Poppins:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css?v=20261202">
 </head>
 <body>
   <a href="#main-content" class="skip-link">Skip to main content</a>
 
   {% include "header.njk" %}
 
-  {{ content | safe }}
+  <main id="main-content">
+    {{ content | safe }}
+  </main>
 
   {% include "footer.njk" %}
+
+  <!-- Shared Image Lightbox (for event flyers) -->
+  <div id="image-lightbox" class="lightbox-overlay" role="dialog" aria-modal="true" aria-label="Event flyer preview" hidden>
+    <button type="button" class="lightbox-close" aria-label="Close preview">&times;</button>
+    <img id="lightbox-img" src="" alt="">
+  </div>
+
+  <!-- Shared Built-In Event RSVP Modal -->
+  <div id="rsvp-modal" class="site-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="rsvp-modal-title" hidden>
+    <div class="site-modal">
+      <div class="site-modal-header">
+        <div>
+          <span class="hero-pill hero-pill--green">Members, Guests &amp; First-Timers Welcome</span>
+          <h3 id="rsvp-modal-title">RSVP for Chapter Event</h3>
+          <p id="rsvp-modal-meta" class="site-modal-meta"></p>
+        </div>
+        <button type="button" class="site-modal-close" aria-label="Close RSVP form">&times;</button>
+      </div>
+      <div class="site-modal-body">
+        <form id="rsvp-form" class="native-form" novalidate>
+          <input type="hidden" name="eventId" id="rsvp-event-id">
+          <div class="native-form-row">
+            <div class="native-field">
+              <label for="rsvp-name">Full Name *</label>
+              <input type="text" id="rsvp-name" name="name" autocomplete="name" required placeholder="Jane Doe">
+            </div>
+            <div class="native-field">
+              <label for="rsvp-email">Email Address *</label>
+              <input type="email" id="rsvp-email" name="email" autocomplete="email" required placeholder="jane@company.com">
+            </div>
+          </div>
+          <div class="native-field">
+            <label class="native-checkbox">
+              <input type="checkbox" id="rsvp-is-member" name="isMember">
+              <span>I am an active ISC2 Tampa Bay Chapter member</span>
+            </label>
+          </div>
+          <div class="native-field">
+            <label for="rsvp-isc2-id">ISC2 Member ID <span class="field-opt">(optional)</span></label>
+            <input type="text" id="rsvp-isc2-id" name="isc2Id" placeholder="e.g. 123456">
+            <span class="field-hint">Include your ISC2 ID if you'd like the chapter to submit your Group A CPE credits after the meeting.</span>
+          </div>
+          <div class="native-field">
+            <label for="rsvp-notes">Dietary or Accessibility Notes <span class="field-opt">(optional)</span></label>
+            <input type="text" id="rsvp-notes" name="notes" placeholder="e.g. Vegetarian lunch, parking question">
+          </div>
+          <div class="cf-turnstile" id="rsvp-turnstile" data-sitekey="{{ site.turnstile.siteKey }}" data-size="flexible"></div>
+          <p class="subscribe-feedback" id="rsvp-feedback" role="status" aria-live="polite"></p>
+          <div class="native-form-actions">
+            <button type="button" class="btn-outline btn-sm-outline site-modal-cancel">Cancel</button>
+            <button type="submit" class="btn btn--sm" id="rsvp-submit-btn">Confirm RSVP</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Quick Jump Command Palette (Cmd+K / Ctrl+K) -->
+  <div id="cmd-palette-overlay" class="cmd-overlay" role="dialog" aria-modal="true" aria-label="Quick navigation and search" hidden>
+    <div class="cmd-modal">
+      <div class="cmd-input-row">
+        <svg class="cmd-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input type="text" id="cmd-input" class="cmd-input" placeholder="Jump to a page, search past talks, or type 'whoami'..." autocomplete="off" spellcheck="false" aria-label="Search commands and pages">
+        <kbd class="cmd-kbd">ESC</kbd>
+      </div>
+      <div id="cmd-results" class="cmd-results" role="listbox"></div>
+      <div class="cmd-footer">
+        <span><kbd>↑</kbd><kbd>↓</kbd> navigate</span>
+        <span><kbd>↵</kbd> select</span>
+        <span class="cmd-footer-tip">Tip: try <code>whoami</code> or <code>terminal</code></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Interactive Chapter CLI Terminal Easter Egg -->
+  <div id="cli-overlay" class="cmd-overlay" role="dialog" aria-modal="true" aria-label="ISC2 Tampa Bay interactive terminal" hidden>
+    <div class="cli-window">
+      <div class="cli-titlebar">
+        <div class="cli-dots" aria-hidden="true">
+          <span class="cli-dot cli-dot--red"></span>
+          <span class="cli-dot cli-dot--amber"></span>
+          <span class="cli-dot cli-dot--green"></span>
+        </div>
+        <span class="cli-title">guest@isc2-tampabay:~ (zsh)</span>
+        <button type="button" class="cli-close" id="cli-close-btn" aria-label="Close terminal">&times;</button>
+      </div>
+      <div id="cli-output" class="cli-output" tabindex="0"></div>
+      <form id="cli-form" class="cli-input-row" autocomplete="off">
+        <span class="cli-prompt" aria-hidden="true">guest@tampabay:~$</span>
+        <input type="text" id="cli-input" class="cli-input" placeholder="type 'help' to see commands..." spellcheck="false" aria-label="Terminal command input">
+      </form>
+    </div>
+  </div>
+
+  <!-- Subtle Site Toast -->
+  <div id="site-toast" class="site-toast" role="status" aria-live="polite" hidden></div>
 
   <script>
     const observer = new IntersectionObserver((entries) => {
       entries.forEach(e => { if (e.isIntersecting) e.target.classList.add('visible'); });
-    }, { threshold: 0.1 });
+    }, { threshold: 0.01, rootMargin: '0px 0px 260px 0px' });
     document.querySelectorAll('.animate-on-scroll').forEach(el => observer.observe(el));
     window.__scrollObserver = observer;
+    // Safety fallback so scrolled or anchor-jumped cards are never stuck hidden
+    setTimeout(() => {
+      document.querySelectorAll('.animate-on-scroll').forEach(el => el.classList.add('visible'));
+    }, 800);
   </script>
-  <script src="/js/dynamic.js?v=20260412"></script>
-  <script src="/js/subscribe.js?v=20260412" defer></script>
+  <script src="/js/dynamic.js?v=20261202"></script>
+  <script src="/js/ux-extras.js?v=20261202" defer></script>
+  <script src="/js/subscribe.js?v=20261202" defer></script>
   <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" defer></script>
 </body>
 </html>

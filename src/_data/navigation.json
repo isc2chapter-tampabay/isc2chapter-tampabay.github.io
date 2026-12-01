@@ -1,26 +1,32 @@
 [
-  { "label": "Home", "url": "/" },
-  { "label": "About", "url": "/about/" },
-  { "label": "Events", "url": "/events/" },
   {
-    "label": "Learn",
-    "url": "/learn/",
+    "label": "Events",
+    "url": "/events/",
     "children": [
-      { "label": "Resources", "url": "/resources/" },
-      { "label": "Study Groups", "url": "/study-groups/" },
-      { "label": "CPE Info", "url": "/cpe/" }
+      { "label": "Upcoming & Past Events", "url": "/events/" },
+      { "label": "Past Talks & Slides", "url": "/resources/" },
+      { "label": "Subscribe to Calendar (.ics)", "url": "/api/calendar.ics" }
     ]
   },
+  { "label": "News & Updates", "url": "/updates/" },
   {
     "label": "Get Involved",
     "url": "/get-involved/",
     "children": [
-      { "label": "Volunteer", "url": "/volunteer/" },
-      { "label": "Speak", "url": "/cfp/" },
-      { "label": "Mentorship", "url": "/mentorship/" },
-      { "label": "Scholarships", "url": "/scholarships/" },
-      { "label": "Sponsorship", "url": "/sponsorship/" }
+      { "label": "Volunteer & Openings", "url": "/volunteer/" },
+      { "label": "Speak at a Meeting", "url": "/cfp/" },
+      { "label": "Sponsor the Chapter", "url": "/sponsorship/" }
     ]
   },
-  { "label": "Resources", "url": "/resources/" }
+  {
+    "label": "Members",
+    "url": "/membership/",
+    "children": [
+      { "label": "CPE Credit Guide", "url": "/cpe/" },
+      { "label": "Study Groups (Waitlist)", "url": "/study-groups/" },
+      { "label": "Mentorship (Waitlist)", "url": "/mentorship/" },
+      { "label": "Manage / Renew Membership", "url": "https://billing.stripe.com/p/login/dR68xc39ret0bfO144", "external": true }
+    ]
+  },
+  { "label": "About", "url": "/about/" }
 ]

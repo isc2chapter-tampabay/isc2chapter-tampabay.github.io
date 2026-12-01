@@ -1,24 +1,54 @@
-  <!-- Announcement Bar -->
-  <div class="announcement-bar">
+  <!-- Dynamic Top Announcement Bar (Critical Announcements or Next Event on inner pages) -->
+  {% set criticalUpdate = null %}
+  {% for u in updates %}
+    {% if u.level == "critical" and not criticalUpdate %}
+      {% set criticalUpdate = u %}
+    {% endif %}
+  {% endfor %}
+
+  {% set nextEvent = null %}
+  {% for ev in events | sortByDate %}
+    {% if ev.date | isFuture and not ev.isExternal and not nextEvent %}
+      {% set nextEvent = ev %}
+    {% endif %}
+  {% endfor %}
+
+  {% set showTopBar = criticalUpdate or (nextEvent and page.url != "/") %}
+
+  <div id="announcement-bar-dynamic" class="announcement-bar{% if criticalUpdate %} announcement-bar--critical{% endif %}"{% if not showTopBar %} hidden{% endif %}>
     <div class="container">
-      <a href="https://bsidestampa.net" target="_blank" rel="noopener">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><line x1="16" y1="3" x2="16" y2="7"/><line x1="8" y1="3" x2="8" y2="7"/><line x1="3" y1="11" x2="21" y2="11"/></svg>
-        <strong>Save the date: BSides Tampa 2027 is Saturday, April 17.</strong> More information coming soon at bsidestampa.net.
-        <span class="announcement-arrow">→</span>
-      </a>
+      {% if criticalUpdate %}
+        {% if criticalUpdate.link_url %}
+          <a href="{{ criticalUpdate.link_url }}"{% if criticalUpdate.link_url.startsWith("http") %} target="_blank" rel="noopener"{% endif %}>
+            <span class="announcement-pill">Alert</span>
+            <strong>{{ criticalUpdate.title }}</strong>{% if criticalUpdate.body %} <span class="announcement-detail">{{ criticalUpdate.body }}</span>{% endif %}
+            <span class="announcement-arrow">→</span>
+          </a>
+        {% else %}
+          <span class="announcement-static">
+            <span class="announcement-pill">Alert</span>
+            <strong>{{ criticalUpdate.title }}</strong>{% if criticalUpdate.body %} <span class="announcement-detail">{{ criticalUpdate.body }}</span>{% endif %}
+          </span>
+        {% endif %}
+      {% elseif nextEvent and page.url != "/" %}
+        <a href="/events/">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><line x1="16" y1="3" x2="16" y2="7"/><line x1="8" y1="3" x2="8" y2="7"/><line x1="3" y1="11" x2="21" y2="11"/></svg>
+          <strong>Next Up: {{ nextEvent.title }}</strong>
+          <span class="announcement-detail">· {{ nextEvent.date | dateFormatLong }} · {{ nextEvent | formatEventTime }}</span>
+          <span class="announcement-arrow">→</span>
+        </a>
+      {% endif %}
     </div>
   </div>
 
   <!-- Header -->
   <header class="site-header">
     <div class="container">
-      <a href="/" class="logo">
-        <img src="{{ site.logo }}" alt="{{ site.name }} Chapter">
+      <a href="/" class="logo" aria-label="{{ site.name }} Chapter home">
+        <img src="{{ site.logo }}" alt="{{ site.name }} Chapter" class="logo-img logo-img--light">
+        <img src="{{ site.logoDark }}" alt="{{ site.name }} Chapter" class="logo-img logo-img--dark">
       </a>
-      <nav class="main-nav" id="mainNav">
-        <button class="nav-toggle" aria-label="Toggle navigation" onclick="document.getElementById('mainNav').classList.toggle('open')">
-          <svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z"/></svg>
-        </button>
+      <nav class="main-nav" id="mainNav" aria-label="Primary navigation">
         <ul>
           {%- for item in navigation %}
           {% if item.children %}
@@ -29,7 +59,7 @@
             </button>
             <ul class="dropdown">
               {%- for child in item.children %}
-              <li><a href="{{ child.url }}"{% if page.url === child.url %} class="active"{% endif %}>{{ child.label }}</a></li>
+              <li><a href="{{ child.url }}"{% if child.external %} target="_blank" rel="noopener"{% elseif page.url === child.url %} class="active"{% endif %}>{{ child.label }}{% if child.external %} ↗{% endif %}</a></li>
               {%- endfor %}
             </ul>
           </li>
@@ -39,17 +69,36 @@
           </li>
           {% endif %}
           {%- endfor %}
+          <li class="nav-cta-mobile"><a href="/membership/" class="btn">Become a Member</a></li>
         </ul>
-        <a href="/membership/" class="nav-cta">Become a Member</a>
+
+        <div class="header-utilities">
+          <button type="button" class="header-cmd-btn js-open-cmd" aria-label="Quick search and jump (Cmd+K)" title="Quick jump (Cmd+K or /)">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <span class="header-cmd-label">Search</span>
+            <kbd class="header-cmd-kbd">⌘K</kbd>
+          </button>
+
+          <button type="button" class="theme-toggle-btn js-theme-toggle" aria-label="Switch color theme" title="Toggle light / dark mode">
+            <svg class="theme-icon theme-icon--sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+            <svg class="theme-icon theme-icon--moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          </button>
+
+          <a href="/membership/" class="nav-cta">Become a Member</a>
+
+          <button class="nav-toggle" type="button" aria-label="Toggle navigation" onclick="document.getElementById('mainNav').classList.toggle('open')">
+            <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z"/></svg>
+          </button>
+        </div>
       </nav>
     </div>
+    <div class="scroll-progress" id="scroll-progress" aria-hidden="true"></div>
   </header>
 
   <script>
     (function () {
       var mainNav = document.getElementById('mainNav');
 
-      // Close mobile menu when a nav link is tapped
       document.querySelectorAll('.main-nav a').forEach(function (link) {
         link.addEventListener('click', function () {
           mainNav.classList.remove('open');
@@ -57,7 +106,6 @@
         });
       });
 
-      // Dropdown submenus: click/tap only
       var parents = document.querySelectorAll('.main-nav .has-dropdown');
 
       function closeAllDropdowns(except) {
@@ -82,12 +130,10 @@
         });
       });
 
-      // Click outside closes any open dropdown
       document.addEventListener('click', function (e) {
         if (!e.target.closest('.main-nav .has-dropdown')) closeAllDropdowns();
       });
 
-      // Escape closes and returns focus to the toggle
       document.addEventListener('keydown', function (e) {
         if (e.key !== 'Escape') return;
         parents.forEach(function (p) {

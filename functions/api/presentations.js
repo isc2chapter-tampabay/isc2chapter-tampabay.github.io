@@ -4,14 +4,35 @@ function generateId() {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+function parseTags(raw) {
+  if (Array.isArray(raw)) return raw;
+  try {
+    return JSON.parse(raw || "[]");
+  } catch {
+    return [];
+  }
+}
+
 export async function onRequestGet(context) {
   const { DB } = context.env;
-  const { results } = await DB.prepare(
-    "SELECT * FROM presentations ORDER BY date DESC"
-  ).all();
-  // Parse tags from JSON string to array
+  const url = new URL(context.request.url);
+  const eventId = url.searchParams.get("event_id");
+
+  let results;
+  if (eventId) {
+    const res = await DB.prepare(
+      "SELECT * FROM presentations WHERE event_id = ? ORDER BY sort_order ASC, created_at ASC"
+    ).bind(eventId).all();
+    results = res.results;
+  } else {
+    const res = await DB.prepare(
+      "SELECT * FROM presentations ORDER BY date DESC, sort_order ASC"
+    ).all();
+    results = res.results;
+  }
+
   return Response.json(
-    results.map((r) => ({ ...r, tags: JSON.parse(r.tags || "[]") }))
+    (results || []).map((r) => ({ ...r, tags: parseTags(r.tags) }))
   );
 }
 
@@ -19,10 +40,16 @@ export async function onRequestPost(context) {
   const { DB } = context.env;
   const body = await context.request.json();
   const id = generateId();
+  const eventId = body.eventId || body.event_id || null;
+  const sortOrder = Number.isFinite(body.sortOrder)
+    ? body.sortOrder
+    : Number.isFinite(body.sort_order)
+      ? body.sort_order
+      : 0;
 
   await DB.prepare(
-    `INSERT INTO presentations (id, title, speaker, linkedin, date, event, description, slides, video, image, tags)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    `INSERT INTO presentations (id, title, speaker, linkedin, date, event, event_id, sort_order, description, slides, video, image, tags)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).bind(
     id,
     body.title,
@@ -30,6 +57,8 @@ export async function onRequestPost(context) {
     body.linkedin || null,
     body.date,
     body.event,
+    eventId,
+    sortOrder,
     body.description || null,
     body.slides || null,
     body.video || null,
@@ -38,7 +67,7 @@ export async function onRequestPost(context) {
   ).run();
 
   const pres = await DB.prepare("SELECT * FROM presentations WHERE id = ?").bind(id).first();
-  return Response.json({ ...pres, tags: JSON.parse(pres.tags || "[]") }, { status: 201 });
+  return Response.json({ ...pres, tags: parseTags(pres.tags) }, { status: 201 });
 }
 
 export async function onRequestPut(context) {
@@ -46,8 +75,16 @@ export async function onRequestPut(context) {
   const body = await context.request.json();
   if (!body.id) return Response.json({ error: "id required" }, { status: 400 });
 
+  const eventId = body.eventId !== undefined ? (body.eventId || null) : (body.event_id || null);
+  const sortOrder = Number.isFinite(body.sortOrder)
+    ? body.sortOrder
+    : Number.isFinite(body.sort_order)
+      ? body.sort_order
+      : 0;
+
   await DB.prepare(
-    `UPDATE presentations SET title=?, speaker=?, linkedin=?, date=?, event=?, description=?, slides=?, video=?, image=?, tags=?, updated_at=datetime('now')
+    `UPDATE presentations
+     SET title=?, speaker=?, linkedin=?, date=?, event=?, event_id=?, sort_order=?, description=?, slides=?, video=?, image=?, tags=?, updated_at=datetime('now')
      WHERE id=?`
   ).bind(
     body.title,
@@ -55,6 +92,8 @@ export async function onRequestPut(context) {
     body.linkedin || null,
     body.date,
     body.event,
+    eventId,
+    sortOrder,
     body.description || null,
     body.slides || null,
     body.video || null,
@@ -64,7 +103,7 @@ export async function onRequestPut(context) {
   ).run();
 
   const pres = await DB.prepare("SELECT * FROM presentations WHERE id = ?").bind(body.id).first();
-  return Response.json({ ...pres, tags: JSON.parse(pres.tags || "[]") });
+  return Response.json({ ...pres, tags: parseTags(pres.tags) });
 }
 
 export async function onRequestDelete(context) {

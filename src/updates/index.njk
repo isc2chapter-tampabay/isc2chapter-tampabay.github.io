@@ -1,0 +1,51 @@
+---
+title: "News & Updates"
+description: "Latest announcements, chapter news, and community updates from the ISC2 Tampa Bay Chapter."
+layout: base.njk
+---
+
+  <!-- Page Header -->
+  <div class="page-header">
+    <div class="container">
+      <h1>News &amp; Updates</h1>
+      <p class="page-header-subtitle">Chapter announcements, event news, and community updates across Tampa Bay.</p>
+    </div>
+  </div>
+
+  <!-- Updates Feed -->
+  <section class="content-section">
+    <div class="container" id="updates-page-dynamic" data-linkedin="{{ site.social.linkedin }}">
+      {% if updates and updates.length %}
+        <div class="updates-feed">
+          {% for u in updates %}
+            <article class="update-feed-card{% if u.level == 'critical' %} update-feed-card--critical{% elseif u.pinned %} update-feed-card--pinned{% endif %}">
+              <div class="update-card-top">
+                <span class="update-date">{{ u.date | dateFormatLong }}</span>
+                <div class="update-badges">
+                  {% if u.level == "critical" %}
+                    <span class="update-critical-badge">Critical Announcement</span>
+                  {% endif %}
+                  {% if u.pinned %}
+                    <span class="update-pin-badge">Pinned</span>
+                  {% endif %}
+                </div>
+              </div>
+              <h2 class="update-feed-title">{{ u.title }}</h2>
+              {% if u.body %}
+                <p class="update-feed-body">{{ u.body }}</p>
+              {% endif %}
+              {% if u.link_url %}
+                <a href="{{ u.link_url }}"{% if u.link_url.startsWith("http") %} target="_blank" rel="noopener"{% endif %} class="text-link update-link">{{ u.link_text or "Read more" }} →</a>
+              {% endif %}
+            </article>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="spotlight-empty">
+          <h3>No Chapter Updates Right Now</h3>
+          <p>Follow us on <a href="{{ site.social.linkedin }}" target="_blank" rel="noopener">LinkedIn</a> or subscribe to <a href="/#stay-connected">email announcements</a> to hear about upcoming meetings and chapter news.</p>
+          <a href="/events/" class="text-link">See Upcoming Events →</a>
+        </div>
+      {% endif %}
+    </div>
+  </section>

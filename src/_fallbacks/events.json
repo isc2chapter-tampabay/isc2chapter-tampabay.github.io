@@ -1,0 +1,144 @@
+[
+  {
+    "id": "fallback-2026-12-05",
+    "title": "ISC2 Tampa Bay Chapter Holiday Meeting",
+    "date": "2026-12-05",
+    "endDate": null,
+    "startTime": "10:00 AM",
+    "endTime": "2:00 PM",
+    "location": "Stetson University, 1700 N Tampa St., Tampa, FL 33602 (In Person Only)",
+    "type": "holiday",
+    "description": "Networking, two featured cybersecurity talks, and complimentary breakfast and lunch. Everyone is welcome, and active members receive a special 15-year chapter gift.",
+    "url": null,
+    "image": null,
+    "cpeCredits": "4 CPEs",
+    "parkingInfo": "Free on-site parking at Stetson Law Center. Doors open at 9:30 AM for breakfast and check-in.",
+    "rsvpEnabled": true,
+    "presentations": [
+      {
+        "title": "Inside the Underwriters of Transnational Cybercrime",
+        "speaker": "Travis Simcox",
+        "linkedin": null,
+        "date": "2026-12-05",
+        "event": "ISC2 Tampa Bay Chapter Holiday Meeting",
+        "description": null,
+        "slides": null,
+        "video": null,
+        "image": null,
+        "tags": ["cybercrime", "threat intel"]
+      },
+      {
+        "title": "When Personal AI Assistants Go Off Script: Why Autonomous Agents Break Traditional Authorization",
+        "speaker": "Mano Manoharan",
+        "linkedin": null,
+        "date": "2026-12-05",
+        "event": "ISC2 Tampa Bay Chapter Holiday Meeting",
+        "description": null,
+        "slides": null,
+        "video": null,
+        "image": null,
+        "tags": ["AI security", "authorization"]
+      }
+    ],
+    "sponsors": [
+      {
+        "id": "fallback-bb-cyber",
+        "name": "B & B Cyber Solutions",
+        "logo": null,
+        "summary": "Cybersecurity consulting & chapter community partner",
+        "url": null
+      },
+      {
+        "id": "fallback-sga-inc",
+        "name": "SGA Inc.",
+        "logo": null,
+        "summary": "Technology & security staffing partner",
+        "url": null
+      }
+    ]
+  },
+  {
+    "id": "fallback-2026-09-12",
+    "title": "Quarterly ISC2 Chapter Meeting (Q3)",
+    "date": "2026-09-12",
+    "endDate": null,
+    "startTime": "10:00 AM",
+    "endTime": "2:00 PM",
+    "location": "Stetson Tampa Law Center, 1700 North Tampa Street, Tampa, FL 33602",
+    "type": "chapter",
+    "description": "Officer updates, guest presentations on current cybersecurity topics, networking lunch, and a second speaking session. Open to members and guests.",
+    "url": null,
+    "image": null,
+    "presentations": [],
+    "sponsors": []
+  },
+  {
+    "id": "fallback-2026-05-15",
+    "title": "BSides Tampa 2026",
+    "date": "2026-05-15",
+    "endDate": "2026-05-16",
+    "startTime": "8:00 AM",
+    "endTime": "5:00 PM",
+    "location": "USF Marshall Center",
+    "type": "community",
+    "description": "\"Unlucky 13.\" The 13th annual BSides Tampa. Friday featured low-cost training courses and early check-in; Saturday was the main event with talks, workshops, CTF competitions, and networking with Tampa Bay's security community.",
+    "url": "https://bsidestampa.net",
+    "image": null,
+    "presentations": [],
+    "sponsors": []
+  },
+  {
+    "id": "fallback-2026-03-07",
+    "title": "Quarterly ISC2 Chapter Meeting (Q1)",
+    "date": "2026-03-07",
+    "endDate": null,
+    "startTime": "10:00 AM",
+    "endTime": "2:00 PM",
+    "location": "Stetson University",
+    "type": "chapter",
+    "description": "Kick off 2026 with officer updates, guest presentations, networking lunch, and a second speaking session. Open to members and guests.",
+    "url": "https://lnkd.in/eCw8FZqx",
+    "image": null,
+    "presentations": [
+      {
+        "title": "Threat Modeling and Predictive Analytics in the Age of Quantum Computing",
+        "speaker": "Mrunal Gangrade",
+        "linkedin": "https://www.linkedin.com/in/mrunal-gangrade-8087121b5/",
+        "slides": "https://docs.google.com/presentation/d/16ufXSQo7SbDvBU6_PnOcBVW8hA1YnnVz/edit?usp=sharing&ouid=101030355156182792261&rtpof=true&sd=true",
+        "video": null,
+        "image": "/resources/headshots/MrunalGangrade.jpg"
+      },
+      {
+        "title": "LLM Abliteration 101: Hands-On Unrestricted AI, Local Models",
+        "speaker": "Joshua Grose",
+        "linkedin": "https://www.linkedin.com/in/joshuagrose/",
+        "slides": "https://docs.google.com/presentation/d/1cxLcaMNQxD4UjhR_56vWkkcd5vi9x_gl/",
+        "video": null,
+        "image": "/resources/headshots/JoshuaGrose.jpg"
+      },
+      {
+        "title": "Q1 Tampa Chapter Updates",
+        "speaker": "",
+        "slides": "https://docs.google.com/presentation/d/1oDhOX5_sW8kXJ2_zDYui3KAkxtiqtZfCqG797qiYtZQ/",
+        "video": null,
+        "image": null
+      }
+    ],
+    "sponsors": []
+  },
+  {
+    "id": "fallback-2025-12-06",
+    "title": "ISC2 2025 Q4 Holiday Party",
+    "date": "2025-12-06",
+    "endDate": null,
+    "startTime": "10:00 AM",
+    "endTime": "2:00 PM",
+    "location": "Stetson University",
+    "type": "holiday",
+    "description": "End-of-year get-together. Food, drinks, and a look back at what we pulled off in 2025.",
+    "url": null,
+    "image": null,
+    "presentations": [],
+    "sponsors": []
+  }
+]

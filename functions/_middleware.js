@@ -59,13 +59,26 @@ export async function onRequest(context) {
   const url = new URL(request.url);
   const path = url.pathname;
 
-  // Public write endpoint: email signup has its own Turnstile bot check
-  if (path === "/api/subscribe") {
+  // Public write endpoints: protected by Cloudflare Turnstile bot check
+  const PUBLIC_POST_ROUTES = new Set([
+    "/api/subscribe",
+    "/api/rsvps",
+    "/api/mentorship",
+    "/api/volunteer-applications"
+  ]);
+  if (request.method === "POST" && PUBLIC_POST_ROUTES.has(path)) {
     return context.next();
   }
 
-  // Public routes: GET on /api/* is open (for build-time fetch and public pages)
-  if (path.startsWith("/api/") && request.method === "GET") {
+  // Private admin-only read endpoints (contain personal contact/member info)
+  const PRIVATE_GET_ROUTES = new Set([
+    "/api/rsvps",
+    "/api/mentorship",
+    "/api/volunteer-applications"
+  ]);
+
+  // Public routes: GET on public /api/* is open (for build-time fetch and public pages)
+  if (path.startsWith("/api/") && request.method === "GET" && !PRIVATE_GET_ROUTES.has(path)) {
     return context.next();
   }
 

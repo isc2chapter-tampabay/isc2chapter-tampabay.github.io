@@ -1,0 +1,26 @@
+[
+  {
+    "id": "fallback-upd-1",
+    "title": "Celebrating 15 Years of ISC2 Tampa Bay",
+    "body": "Join us at the December 5 Holiday Meeting at Stetson University. Active chapter members will receive a special 15th-anniversary gift.",
+    "date": "2026-12-01",
+    "level": "general",
+    "link_url": "/events/",
+    "link_text": "See meeting details",
+    "pinned": 1,
+    "expires_at": "2026-12-06",
+    "published": 1
+  },
+  {
+    "id": "fallback-upd-2",
+    "title": "Save the Date: BSides Tampa 2027 (April 17, 2027)",
+    "body": "The 14th annual BSides Tampa security conference returns Saturday, April 17, 2027. Stay tuned for CFP, venue, and ticket details.",
+    "date": "2026-11-15",
+    "level": "general",
+    "link_url": "https://bsidestampa.net",
+    "link_text": "Visit bsidestampa.net",
+    "pinned": 0,
+    "expires_at": null,
+    "published": 1
+  }
+]

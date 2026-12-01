@@ -12,6 +12,48 @@ layout: base.njk
     </div>
   </div>
 
+  <!-- Active Annual Sponsors (Dynamic from D1) -->
+  {% set annualSponsors = [] %}
+  {% for sp in sponsors %}
+    {% if sp.is_annual %}
+      {% set annualSponsors = (annualSponsors.push(sp), annualSponsors) %}
+    {% endif %}
+  {% endfor %}
+
+  <section class="content-section" id="annual-sponsors-section"{% if not annualSponsors.length %} hidden{% endif %}>
+    <div class="container">
+      <span class="section-label">Thank You</span>
+      <h2>Our Chapter Sponsors</h2>
+      <div class="event-sponsors-grid event-sponsors-grid--page" id="annual-sponsors-dynamic">
+        {% for sp in annualSponsors %}
+          <div class="event-sponsor-card">
+            {% if sp.logo %}
+              {% if sp.url %}
+                <a href="{{ sp.url }}" target="_blank" rel="noopener" class="event-sponsor-logo-link">
+                  <img src="{{ sp.logo }}" alt="{{ sp.name }}" class="event-sponsor-logo">
+                </a>
+              {% else %}
+                <img src="{{ sp.logo }}" alt="{{ sp.name }}" class="event-sponsor-logo">
+              {% endif %}
+            {% endif %}
+            <div class="event-sponsor-info">
+              <div class="event-sponsor-name">
+                {% if sp.url %}
+                  <a href="{{ sp.url }}" target="_blank" rel="noopener">{{ sp.name }} ↗</a>
+                {% else %}
+                  {{ sp.name }}
+                {% endif %}
+              </div>
+              {% if sp.summary %}
+                <p class="event-sponsor-summary">{{ sp.summary }}</p>
+              {% endif %}
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+
   <!-- Why Sponsor -->
   <section class="content-section">
     <div class="container">

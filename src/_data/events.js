@@ -1,4 +1,4 @@
-// Fetch events from D1 API at build time
+// Fetch enriched events (with speakers/resources & sponsors) from D1 API at build time
 // Falls back to static JSON if API is unavailable
 const fs = require('fs');
 const path = require('path');
@@ -11,17 +11,25 @@ module.exports = async function () {
       const res = await fetch(`${apiUrl}/api/events`);
       if (res.ok) {
         const events = await res.json();
-        // Map D1 column names to template field names
-        return events.map(e => ({
+        return events.map((e) => ({
+          id: e.id || null,
           title: e.title,
           date: e.date,
-          endDate: e.end_date || null,
-          startTime: e.start_time,
-          endTime: e.end_time,
+          endDate: e.end_date || e.endDate || null,
+          startTime: e.start_time || e.startTime,
+          endTime: e.end_time || e.endTime,
           location: e.location,
           type: e.type,
-          description: e.description,
-          url: e.url || null
+          description: e.description || null,
+          url: e.url || null,
+          image: e.image || null,
+          cpeCredits: e.cpe_credits || e.cpeCredits || null,
+          parkingInfo: e.parking_info || e.parkingInfo || null,
+          rsvpEnabled: e.rsvp_enabled !== 0 && e.rsvpEnabled !== false,
+          isExternal: Boolean(e.is_external || e.isExternal),
+          hostOrg: e.host_org || e.hostOrg || null,
+          presentations: Array.isArray(e.presentations) ? e.presentations : [],
+          sponsors: Array.isArray(e.sponsors) ? e.sponsors : []
         }));
       }
     } catch (err) {
@@ -29,10 +37,14 @@ module.exports = async function () {
     }
   }
 
-  // Fallback: read static JSON
-  const jsonPath = path.join(__dirname, 'events.json');
+  const jsonPath = path.join(__dirname, '..', '_fallbacks', 'events.json');
   if (fs.existsSync(jsonPath)) {
-    return JSON.parse(fs.readFileSync(jsonPath, 'utf-8'));
+    const raw = JSON.parse(fs.readFileSync(jsonPath, 'utf-8'));
+    return raw.map((e) => ({
+      ...e,
+      presentations: Array.isArray(e.presentations) ? e.presentations : [],
+      sponsors: Array.isArray(e.sponsors) ? e.sponsors : []
+    }));
   }
 
   return [];

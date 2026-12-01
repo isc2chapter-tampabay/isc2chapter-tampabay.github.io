@@ -19,6 +19,7 @@
 
 ## Conventions
 
+- **Never use em dashes (`—` or `&mdash;`)** in site copy, UI labels, or generated text. Use commas, periods, colons, parentheses, or hyphens instead.
 - Event dates must be `YYYY-MM-DD` format
 - Event times must be `h:MM AM/PM` format
 - Event types: `chapter`, `community`, `holiday`
