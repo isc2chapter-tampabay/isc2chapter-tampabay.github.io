@@ -10,3 +10,7 @@ database_id = "d9d607d8-4ce5-4ea5-9693-9bad162791ac"
 [[r2_buckets]]
 binding = "UPLOADS"
 bucket_name = "isc2-tampa-uploads"
+
+[vars]
+# Audience tag of the "isc2tampaweb" Cloudflare Access app (an identifier, not a secret)
+CF_ACCESS_AUD = "21ed082655fbddc127866b51d6e05ad7436cdb2b382e653d31c4b16df8a0a40d"
