@@ -9,7 +9,7 @@ layout: base.njk
   {% for event in events | sortByDate %}
     {% if event.date | isFuture %}
       {% if event.isExternal %}
-        {% set secondaryUpcoming = (secondaryUpcoming.push(event), secondaryUpcoming) %}
+        {% if event.showOnHome %}{% set secondaryUpcoming = (secondaryUpcoming.push(event), secondaryUpcoming) %}{% endif %}
       {% else %}
         {% if chapterUpcoming.length == 0 %}
           {% set chapterUpcoming = (chapterUpcoming.push(event), chapterUpcoming) %}
@@ -107,7 +107,8 @@ layout: base.njk
               </div>
 
               {% if featured.description %}
-                <p class="mag-lead">{{ featured.description }}</p>
+                {% set lead = featured.description | excerpt %}
+                <p class="mag-lead">{{ lead }}{% if lead != (featured.description | excerpt(100000)) %}<a href="/events/" class="mag-lead-more"> More details →</a>{% endif %}</p>
               {% endif %}
 
               {% if featured.parkingInfo %}
@@ -156,6 +157,7 @@ layout: base.njk
                     RSVP Now
                   </button>
                 {% endif %}
+                <p class="mag-join-line">{% if featured.membersOnly %}Members only. Not a member yet? {% else %}Not a member yet? {% endif %}<a href="/membership/">Join for $20/yr →</a></p>
                 {% if featured.url %}
                   <a href="{{ featured.url }}" target="_blank" rel="noopener" class="btn-outline-pill">Event Details ↗</a>
                 {% endif %}
@@ -269,7 +271,7 @@ layout: base.njk
                 {% endif %}
               </h3>
               {% if u.body %}
-                <p class="newsroom-body">{{ u.body }}</p>
+                <p class="newsroom-body">{{ u.body | excerpt }}</p>
               {% endif %}
               {% if u.link_url %}
                 <a href="{{ u.link_url }}"{% if u.link_url.startsWith("http") %} target="_blank" rel="noopener"{% endif %} class="text-link newsroom-link">{{ u.link_text or "Read more" }} →</a>
@@ -295,7 +297,7 @@ layout: base.njk
                   <a href="/events/">{{ ev.title }}</a>
                 {% endif %}
               </h3>
-              <p class="newsroom-body">{{ ev.description or (ev | formatEventTime + " at " + ev.location) }}</p>
+              <p class="newsroom-body">{% if ev.description %}{{ ev.description | excerpt }}{% else %}{{ ev | formatEventTime }} at {{ ev.location }}{% endif %}</p>
               <a href="{{ ev.url or '/events/' }}"{% if ev.url %} target="_blank" rel="noopener"{% endif %} class="text-link newsroom-link">{% if ev.isExternal %}Event Details ↗{% else %}View on Calendar →{% endif %}</a>
             </article>
           {% endif %}

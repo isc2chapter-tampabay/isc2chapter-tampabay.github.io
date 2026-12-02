@@ -44,6 +44,7 @@ const BULK_FIELDS = {
   end_time: time,
   cpe_credits: optionalText,
   members_only: flag,
+  show_on_home: flag,
   food: optionalText,
   parking_info: optionalText,
 };
@@ -235,14 +236,63 @@ export async function onRequestGet(context) {
   return Response.json(enriched);
 }
 
+// Adds a News & Updates post announcing the event
+async function postNewsUpdate(DB, body) {
+  try {
+    const updateId = generateId();
+    const today = new Date().toISOString().slice(0, 10);
+    const isExt = Boolean(body.isExternal || body.is_external);
+    const hostOrg = (body.hostOrg || body.host_org || "").trim();
+    const st = body.startTime || body.start_time || "";
+    const et = body.endTime || body.end_time || "";
+    const timeRange = st && et ? `${st} - ${et}` : st;
+    const summary = (body.description || "").trim();
+    const intro = isExt && hostOrg
+      ? `Community event hosted by ${hostOrg} on ${body.date}${timeRange ? ` (${timeRange})` : ""} at ${body.location}.`
+      : `Scheduled for ${body.date}${timeRange ? ` (${timeRange})` : ""} at ${body.location}.`;
+    const updateBody = summary ? `${intro} ${summary}` : intro;
+    const linkUrl = isExt ? (body.url || "/events/community/") : "/events/";
+    const linkText = isExt ? "Event Details" : "View Event & RSVP";
+
+    await DB.prepare(
+      `INSERT INTO updates (id, title, body, date, level, pinned, link_url, link_text)
+       VALUES (?, ?, ?, ?, 'general', 0, ?, ?)`
+    ).bind(
+      updateId,
+      body.title,
+      updateBody,
+      today,
+      linkUrl,
+      linkText
+    ).run();
+  } catch {
+    // Gracefully skip if updates table is not yet migrated
+  }
+}
+
+// Returns an error message for a save the site could not display sensibly, or ""
+function eventError(body) {
+  if (!requiredText(body.title)) return "Title is required.";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(body.date || ""))) return "Start date is required.";
+  const end = body.endDate || body.end_date;
+  if (end && end < body.date) return "End date is before the start date.";
+  const times = [["start time", body.startTime || body.start_time], ["end time", body.endTime || body.end_time]];
+  for (const [label, raw] of times) {
+    if (time(orTba(raw)) === undefined) return `Invalid ${label}. Use a time like 10:00 AM, or TBA.`;
+  }
+  return "";
+}
+
 export async function onRequestPost(context) {
   const { DB } = context.env;
   const body = await context.request.json();
+  const invalid = eventError(body);
+  if (invalid) return Response.json({ error: invalid }, { status: 400 });
   const id = generateId();
 
   await DB.prepare(
-    `INSERT INTO events (id, title, date, end_date, start_time, end_time, location, type, description, url, image, cpe_credits, parking_info, rsvp_enabled, is_external, host_org, cost, register_url, hidden, members_only, food)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    `INSERT INTO events (id, title, date, end_date, start_time, end_time, location, type, description, url, image, cpe_credits, parking_info, rsvp_enabled, is_external, host_org, cost, register_url, hidden, members_only, food, show_on_home)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).bind(
     id,
     body.title,
@@ -264,7 +314,8 @@ export async function onRequestPost(context) {
     body.registerUrl || body.register_url || null,
     hiddenValue(body) ?? 0,
     body.membersOnly ? 1 : 0,
-    optionalText(body.food) ?? null
+    optionalText(body.food) ?? null,
+    body.showOnHome ? 1 : 0
   ).run();
 
   if (Array.isArray(body.sponsorIds)) {
@@ -276,38 +327,7 @@ export async function onRequestPost(context) {
   }
 
   // Never announce an event that is still hidden
-  if (body.autoPostUpdate && !hiddenValue(body)) {
-    try {
-      const updateId = generateId();
-      const today = new Date().toISOString().slice(0, 10);
-      const isExt = Boolean(body.isExternal || body.is_external);
-      const hostOrg = (body.hostOrg || body.host_org || "").trim();
-      const st = body.startTime || body.start_time || "";
-      const et = body.endTime || body.end_time || "";
-      const timeRange = st && et ? `${st} - ${et}` : st;
-      const summary = (body.description || "").trim();
-      const intro = isExt && hostOrg
-        ? `Community event hosted by ${hostOrg} on ${body.date}${timeRange ? ` (${timeRange})` : ""} at ${body.location}.`
-        : `Scheduled for ${body.date}${timeRange ? ` (${timeRange})` : ""} at ${body.location}.`;
-      const updateBody = summary ? `${intro} ${summary}` : intro;
-      const linkUrl = isExt && body.url ? body.url : "/events/";
-      const linkText = isExt ? "Event Details" : "View Event & RSVP";
-
-      await DB.prepare(
-        `INSERT INTO updates (id, title, body, date, level, pinned, link_url, link_text)
-         VALUES (?, ?, ?, ?, 'general', 0, ?, ?)`
-      ).bind(
-        updateId,
-        body.title,
-        updateBody,
-        today,
-        linkUrl,
-        linkText
-      ).run();
-    } catch {
-      // Gracefully skip if updates table is not yet migrated
-    }
-  }
+  if (body.autoPostUpdate && !hiddenValue(body)) await postNewsUpdate(DB, body);
 
   const event = await fetchEnrichedEvent(DB, id);
   return Response.json(await withDiscord(context, body, event), { status: 201 });
@@ -317,6 +337,10 @@ export async function onRequestPut(context) {
   const { DB } = context.env;
   const body = await context.request.json();
   if (!body.id) return Response.json({ error: "id required" }, { status: 400 });
+  const invalid = eventError(body);
+  if (invalid) return Response.json({ error: invalid }, { status: 400 });
+  const before = await DB.prepare("SELECT hidden FROM events WHERE id = ?").bind(body.id).first();
+  if (!before) return Response.json({ error: "Event not found." }, { status: 404 });
   const registerUrl = body.registerUrl !== undefined ? body.registerUrl : body.register_url;
 
   await DB.prepare(
@@ -326,6 +350,7 @@ export async function onRequestPut(context) {
          register_url=CASE WHEN ? THEN ? ELSE register_url END,
          hidden=COALESCE(?, hidden),
          members_only=COALESCE(?, members_only),
+         show_on_home=COALESCE(?, show_on_home),
          food=CASE WHEN ? THEN ? ELSE food END,
          updated_at=datetime('now')
      WHERE id=?`
@@ -352,6 +377,7 @@ export async function onRequestPut(context) {
     registerUrl || null,
     hiddenValue(body),
     typeof body.membersOnly === "boolean" ? (body.membersOnly ? 1 : 0) : null,
+    typeof body.showOnHome === "boolean" ? (body.showOnHome ? 1 : 0) : null,
     body.food !== undefined ? 1 : 0,
     optionalText(body.food) ?? null,
     body.id
@@ -373,6 +399,9 @@ export async function onRequestPut(context) {
       // Pre-migration fallback
     }
   }
+
+  // Publishing a draft can announce it, but an already public event is never re-announced
+  if (body.autoPostUpdate && before.hidden && hiddenValue(body) === 0) await postNewsUpdate(DB, body);
 
   const event = await fetchEnrichedEvent(DB, body.id);
   return Response.json(await withDiscord(context, body, event));

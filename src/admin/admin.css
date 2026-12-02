@@ -770,3 +770,6 @@ body {
 @media (max-width: 768px) {
   .bulk-field { grid-template-columns: 1fr; gap: 4px; }
 }
+
+/* Sections and field groups that do not apply to the chosen kind of event */
+.modal [hidden] { display: none !important; }

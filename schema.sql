@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS events (
   register_url TEXT,
   hidden INTEGER NOT NULL DEFAULT 0,
   members_only INTEGER NOT NULL DEFAULT 0,
+  show_on_home INTEGER NOT NULL DEFAULT 0,
   food TEXT,
   created_at TEXT DEFAULT (datetime('now')),
   updated_at TEXT DEFAULT (datetime('now'))
