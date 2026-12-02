@@ -63,6 +63,15 @@
     return String(name).trim().split(/\s+/).slice(0, 2).map((p) => p[0].toUpperCase()).join('');
   }
   // Keep in sync with formatEventTime / eventCost in eleventy.config.js
+  // Matches the excerpt filter in eleventy.config.js
+  function excerpt(text, max = 140) {
+    const t = String(text || '').replace(/\s+/g, ' ').trim();
+    if (t.length <= max) return t;
+    const cut = t.slice(0, max + 1);
+    const at = cut.lastIndexOf(' ');
+    return cut.slice(0, at > max * 0.6 ? at : max).replace(/[\s,;:.!?-]+$/, '') + '\u2026';
+  }
+
   function formatEventTime(ev) {
     const known = (t) => (/^\d/.test(t || '') ? t : '');
     const st = known(ev.startTime || ev.start_time);
@@ -755,7 +764,14 @@
               featured.location + ' ↗'
             )
           ),
-          featured.description ? el('p', { className: 'mag-lead' }, featured.description) : null,
+          featured.description
+            ? el('p', { className: 'mag-lead' },
+                excerpt(featured.description),
+                excerpt(featured.description) !== String(featured.description).replace(/\s+/g, ' ').trim()
+                  ? el('a', { href: '/events/', className: 'mag-lead-more' }, ' More details →')
+                  : null
+              )
+            : null,
           parkingInfo
             ? el('p', { className: 'mag-logistics-note' },
                 svgNode('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>'),
@@ -807,6 +823,10 @@
                   'data-meta': dateFormatLong(featured.date) + ' · ' + formatEventTime(featured) + ' · ' + featured.location
                 }, 'RSVP Now')
               : null,
+            el('p', { className: 'mag-join-line' },
+              featured.members_only || featured.membersOnly ? 'Members only. Not a member yet? ' : 'Not a member yet? ',
+              el('a', { href: '/membership/' }, 'Join for $20/yr →')
+            ),
             featured.url ? el('a', { href: featured.url, target: '_blank', rel: 'noopener', className: 'btn-outline-pill' }, 'Event Details ↗') : null,
             calBtn,
             el('a', { href: '/events/', className: 'mag-text-cta' }, 'All Events →')
@@ -925,7 +945,7 @@
               el('span', null, u.pinned ? 'Pinned Update' : 'Chapter News')
             ),
             el('h3', { className: 'newsroom-title' }, titleInner),
-            u.body ? el('p', { className: 'newsroom-body' }, u.body) : null,
+            u.body ? el('p', { className: 'newsroom-body' }, excerpt(u.body)) : null,
             linkEl
           )
         );
@@ -948,7 +968,7 @@
                 ? el('a', { href: ev.url, target: '_blank', rel: 'noopener' }, ev.title + ' ↗')
                 : el('a', { href: '/events/' }, ev.title)
             ),
-            el('p', { className: 'newsroom-body' }, ev.description || `${formatEventTime(ev)} at ${ev.location}`),
+            el('p', { className: 'newsroom-body' }, ev.description ? excerpt(ev.description) : `${formatEventTime(ev)} at ${ev.location}`),
             el('a', {
               href: ev.url || '/events/',
               target: ev.url ? '_blank' : null,
