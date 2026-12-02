@@ -170,10 +170,19 @@ async function syncEventPresentations(DB, eventId, eventTitle, eventDate, items)
 async function withDiscord(context, body, event) {
   if (!body.postToDiscord || !event) return event;
   const origin = new URL(context.request.url).origin;
-  return { ...event, discord: await postEventToDiscord(context.env, event, origin) };
+  const publicEvent = { ...event, presentations: (event.presentations || []).filter((item) => !item.hidden) };
+  return { ...event, discord: await postEventToDiscord(context.env, publicEvent, origin) };
 }
 
 export async function onRequestGet(context) {
+  try {
+    return await readEvents(context);
+  } catch {
+    return Response.json({ error: "Content is temporarily unavailable." }, { status: 503, headers: { "Cache-Control": "no-store" } });
+  }
+}
+
+async function readEvents(context) {
   const { DB } = context.env;
   // ?all=1 (admin-only, enforced in _middleware.js) includes hidden events
   const includeHidden = new URL(context.request.url).searchParams.get("all") === "1";
@@ -185,20 +194,18 @@ export async function onRequestGet(context) {
   const sponsorsByEvent = new Map();
   const rsvpCountByEvent = new Map();
 
-  try {
+  {
     const { results: presRows } = await DB.prepare(
-      "SELECT * FROM presentations WHERE event_id IS NOT NULL ORDER BY sort_order ASC, created_at ASC"
+      `SELECT * FROM presentations WHERE event_id IS NOT NULL ${includeHidden ? "" : "AND hidden = 0 AND event_id IN (SELECT id FROM events WHERE hidden = 0)"} ORDER BY sort_order ASC, created_at ASC`
     ).all();
     for (const p of presRows || []) {
       const list = presByEvent.get(p.event_id) || [];
       list.push({ ...p, tags: parseTags(p.tags) });
       presByEvent.set(p.event_id, list);
     }
-  } catch {
-    // Gracefully handle pre-migration schema
   }
 
-  try {
+  {
     const { results: sponRows } = await DB.prepare(
       `SELECT es.event_id, es.sort_order, s.*
        FROM event_sponsors es
@@ -211,19 +218,15 @@ export async function onRequestGet(context) {
       list.push(sponsorData);
       sponsorsByEvent.set(event_id, list);
     }
-  } catch {
-    // Gracefully handle pre-migration schema
   }
 
-  try {
+  {
     const { results: rsvpRows } = await DB.prepare(
       "SELECT event_id, COUNT(*) AS cnt FROM rsvps GROUP BY event_id"
     ).all();
     for (const r of rsvpRows || []) {
       rsvpCountByEvent.set(r.event_id, r.cnt);
     }
-  } catch {
-    // Gracefully handle pre-migration schema
   }
 
   const enriched = (events || []).map((ev) => ({
@@ -237,7 +240,7 @@ export async function onRequestGet(context) {
 }
 
 // Adds a News & Updates post announcing the event
-async function postNewsUpdate(DB, body) {
+async function postNewsUpdate(DB, body, eventId) {
   try {
     const updateId = generateId();
     const today = new Date().toISOString().slice(0, 10);
@@ -255,15 +258,16 @@ async function postNewsUpdate(DB, body) {
     const linkText = isExt ? "Event Details" : "View Event & RSVP";
 
     await DB.prepare(
-      `INSERT INTO updates (id, title, body, date, level, pinned, link_url, link_text)
-       VALUES (?, ?, ?, ?, 'general', 0, ?, ?)`
+      `INSERT INTO updates (id, title, body, date, level, pinned, link_url, link_text, event_id)
+       VALUES (?, ?, ?, ?, 'general', 0, ?, ?, ?)`
     ).bind(
       updateId,
       body.title,
       updateBody,
       today,
       linkUrl,
-      linkText
+      linkText,
+      eventId
     ).run();
   } catch {
     // Gracefully skip if updates table is not yet migrated
@@ -327,7 +331,7 @@ export async function onRequestPost(context) {
   }
 
   // Never announce an event that is still hidden
-  if (body.autoPostUpdate && !hiddenValue(body)) await postNewsUpdate(DB, body);
+  if (body.autoPostUpdate && !hiddenValue(body)) await postNewsUpdate(DB, body, id);
 
   const event = await fetchEnrichedEvent(DB, id);
   return Response.json(await withDiscord(context, body, event), { status: 201 });
@@ -401,7 +405,7 @@ export async function onRequestPut(context) {
   }
 
   // Publishing a draft can announce it, but an already public event is never re-announced
-  if (body.autoPostUpdate && before.hidden && hiddenValue(body) === 0) await postNewsUpdate(DB, body);
+  if (body.autoPostUpdate && before.hidden && hiddenValue(body) === 0) await postNewsUpdate(DB, body, body.id);
 
   const event = await fetchEnrichedEvent(DB, body.id);
   return Response.json(await withDiscord(context, body, event));
@@ -455,13 +459,14 @@ export async function onRequestDelete(context) {
   const id = url.searchParams.get("id");
   if (!id) return Response.json({ error: "id required" }, { status: 400 });
 
-  try {
-    await DB.prepare("DELETE FROM event_sponsors WHERE event_id = ?").bind(id).run();
-    await DB.prepare("UPDATE presentations SET event_id = NULL WHERE event_id = ?").bind(id).run();
-  } catch {
-    // Pre-migration fallback
-  }
-
-  await DB.prepare("DELETE FROM events WHERE id = ?").bind(id).run();
+  // Preserve draft privacy before detaching resources. The batch is atomic.
+  await DB.batch([
+    DB.prepare("DELETE FROM event_sponsors WHERE event_id = ?").bind(id),
+    DB.prepare(`UPDATE presentations
+      SET hidden = CASE WHEN hidden = 1 OR EXISTS (SELECT 1 FROM events WHERE id = ? AND hidden = 1) THEN 1 ELSE 0 END,
+          event_id = NULL, updated_at = datetime('now')
+      WHERE event_id = ?`).bind(id, id),
+    DB.prepare("DELETE FROM events WHERE id = ?").bind(id),
+  ]);
   return Response.json({ deleted: true });
 }

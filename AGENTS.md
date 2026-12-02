@@ -10,13 +10,13 @@ Shared instructions for all coding agents. `README.md` covers setup, secrets, an
 - `API_URL=https://isc2-tampa-bay-chapter.pages.dev npm run build`: build with live content
 - `npx wrangler d1 execute isc2-tampa-db --local --file=schema.sql`, then `npm run build && npx wrangler pages dev`: run the API and `/admin` locally
 
-There is no test suite or linter. Wrangler needs Node 22.12 or later.
+Run `npm test` for security and behavior regressions. Browser checks require `PLAYWRIGHT_MODULE` pointing to an installed Playwright. There is no linter. CI uses Node 24; Wrangler needs Node 22.12 or later.
 
 ## Architecture
 
 Eleventy v3 (Nunjucks, plain CSS) builds static pages. Cloudflare Pages Functions in `functions/` serve `/api/*` and `/uploads/*`, backed by D1 (`isc2-tampa-db`) and R2 (`isc2-tampa-uploads`).
 
-**Content has two sources.** Events, presentations, sponsors, updates, and volunteer roles live in D1 and are edited in `/admin`. Leadership, navigation, and site settings are `src/_data/*.json`. `src/_fallbacks/*.json` is used only when `API_URL` is unset or unreachable at build, so editing it does not change the live site.
+**Content has two sources.** Events, presentations, sponsors, updates, and volunteer roles live in D1 and are edited in `/admin`. Leadership, navigation, and site settings are `src/_data/*.json`. `src/_fallbacks/*.json` is used only when `API_URL` is unset at build (configured API failures stop the build), so editing it does not change the live site.
 
 **D1 content is rendered twice.** The `src/_data/*.js` loaders fetch `/api/*` at build time for the Nunjucks templates, then `src/js/dynamic.js` re-fetches and re-renders in the browser. Change markup and formatting in both places. The date, time, and cost filters in `eleventy.config.js` have matching functions in `dynamic.js`.
 

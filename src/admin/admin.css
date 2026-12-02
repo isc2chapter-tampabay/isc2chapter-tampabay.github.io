@@ -773,3 +773,6 @@ body {
 
 /* Sections and field groups that do not apply to the chosen kind of event */
 .modal [hidden] { display: none !important; }
+
+.rsvp-attendance .badge { display: block; margin-bottom: 8px; }
+.rsvp-status { min-height: 1.5em; margin: 12px 0; }

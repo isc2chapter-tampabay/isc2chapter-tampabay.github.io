@@ -237,7 +237,7 @@
     var currentList = [];
 
     function close() {
-      overlay.hidden = true;
+      window.SiteDialogs.close(overlay);
       input.value = '';
     }
 
@@ -341,10 +341,10 @@
     }
 
     function open() {
-      overlay.hidden = false;
       activeIdx = 0;
+      input.value = '';
       render('');
-      input.focus();
+      window.SiteDialogs.open(overlay, { initialFocus: input });
       loadPaletteDynamicData().then(function () {
         if (!overlay.hidden && input.value.trim()) render(input.value);
       });
@@ -382,9 +382,6 @@
       } else if (e.key === 'Enter') {
         e.preventDefault();
         execute(currentList[activeIdx]);
-      } else if (e.key === 'Escape') {
-        e.preventDefault();
-        close();
       }
     });
 
@@ -541,11 +538,10 @@
       appendCliLine(output, 'Type "help" to explore commands, or "exit" / ESC to close.', 'cli-line--muted');
     }
 
-    overlay.hidden = false;
+    window.SiteDialogs.open(overlay, { initialFocus: input });
     if (initialCmd) {
-      runCliCommand(initialCmd, output, function () { overlay.hidden = true; });
+      runCliCommand(initialCmd, output, function () { window.SiteDialogs.close(overlay); });
     }
-    input.focus();
   }
 
   function initCli() {
@@ -557,7 +553,7 @@
     if (!overlay || !form || !input || !output) return;
 
     function close() {
-      overlay.hidden = true;
+      window.SiteDialogs.close(overlay);
     }
 
     document.addEventListener('click', function (e) {
@@ -579,9 +575,6 @@
       runCliCommand(val, output, close);
     });
 
-    document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape' && !overlay.hidden) close();
-    });
 
     // Konami Code easter egg -> opens Chapter CLI with nmap!
     var seq = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'b', 'a'];
@@ -600,7 +593,37 @@
     });
   }
 
+  function initScrollAnimations() {
+    if (typeof IntersectionObserver !== 'function' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    let observer;
+    function revealAll() {
+      document.querySelectorAll('.scroll-pending').forEach(node => node.classList.remove('scroll-pending'));
+      if (observer) observer.disconnect();
+      window.__scrollObserver = null;
+    }
+    // Arm the fallback before any content is hidden, including observer setup failures.
+    setTimeout(revealAll, 800);
+    try {
+      observer = new IntersectionObserver(entries => {
+        entries.forEach(entry => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('visible');
+            observer.unobserve(entry.target);
+          }
+        });
+      }, { threshold: 0.01, rootMargin: '0px 0px 260px 0px' });
+      document.querySelectorAll('.animate-on-scroll').forEach(node => {
+        observer.observe(node);
+        node.classList.add('scroll-pending');
+      });
+      window.__scrollObserver = observer;
+    } catch (error) {
+      revealAll();
+    }
+  }
+
   function boot() {
+    initScrollAnimations();
     initThemeToggle();
     initScrollProgress();
     initCountdowns();

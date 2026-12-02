@@ -16,7 +16,7 @@
   {% set showTopBar = criticalUpdate or (nextEvent and page.url != "/") %}
 
   <div id="announcement-bar-dynamic" class="announcement-bar{% if criticalUpdate %} announcement-bar--critical{% endif %}"{% if not showTopBar %} hidden{% endif %}>
-    <div class="container">
+    <div class="container"{% if criticalUpdate %} data-content-update="{{ criticalUpdate.id }}"{% elseif nextEvent and page.url != "/" %} data-content-event="{{ nextEvent.id }}"{% endif %}>
       {% if criticalUpdate %}
         {% if criticalUpdate.link_url %}
           <a href="{{ criticalUpdate.link_url }}"{% if criticalUpdate.link_url.startsWith("http") %} target="_blank" rel="noopener"{% endif %}>

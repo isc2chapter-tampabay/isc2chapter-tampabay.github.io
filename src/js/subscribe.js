@@ -78,6 +78,7 @@
       panel.appendChild(p);
 
       form.replaceChildren(panel);
+      if (window.SiteDialogs) window.SiteDialogs.focusSuccess(panel);
       scrollIntoView(panel);
     }
   }

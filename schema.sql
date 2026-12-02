@@ -42,6 +42,7 @@ CREATE TABLE IF NOT EXISTS presentations (
   video TEXT,
   image TEXT,
   tags TEXT DEFAULT '[]',
+  hidden INTEGER NOT NULL DEFAULT 0 CHECK (hidden IN (0, 1)),
   created_at TEXT DEFAULT (datetime('now')),
   updated_at TEXT DEFAULT (datetime('now'))
 );
@@ -76,6 +77,7 @@ CREATE TABLE IF NOT EXISTS updates (
   id TEXT PRIMARY KEY,
   title TEXT NOT NULL,
   body TEXT,
+  event_id TEXT REFERENCES events(id) ON DELETE CASCADE,
   date TEXT NOT NULL,
   level TEXT NOT NULL DEFAULT 'general' CHECK (level IN ('general', 'critical')),
   link_url TEXT,
@@ -88,6 +90,7 @@ CREATE TABLE IF NOT EXISTS updates (
 );
 
 CREATE INDEX IF NOT EXISTS idx_updates_date ON updates(date DESC);
+CREATE INDEX IF NOT EXISTS idx_updates_event_id ON updates(event_id);
 
 -- Built-in Event RSVPs (with optional ISC2 Member ID for CPE reporting)
 CREATE TABLE IF NOT EXISTS rsvps (
@@ -98,11 +101,20 @@ CREATE TABLE IF NOT EXISTS rsvps (
   is_member INTEGER NOT NULL DEFAULT 0,
   isc2_id TEXT,
   notes TEXT,
+  attended INTEGER NOT NULL DEFAULT 0 CHECK (attended IN (0, 1)),
+  attended_at TEXT,
   created_at TEXT DEFAULT (datetime('now')),
   UNIQUE (event_id, email)
 );
 
 CREATE INDEX IF NOT EXISTS idx_rsvps_event_id ON rsvps(event_id);
+
+CREATE TABLE IF NOT EXISTS form_rate_limits (
+  id TEXT PRIMARY KEY,
+  count INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_form_rate_limits_expiry ON form_rate_limits(expires_at);
 
 -- Mentorship Program Requests
 CREATE TABLE IF NOT EXISTS mentorship_requests (
@@ -114,6 +126,7 @@ CREATE TABLE IF NOT EXISTS mentorship_requests (
   focus_areas TEXT,
   bio TEXT,
   status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new', 'matched', 'archived')),
+  archived_at TEXT,
   created_at TEXT DEFAULT (datetime('now'))
 );
 
@@ -141,6 +154,7 @@ CREATE TABLE IF NOT EXISTS volunteer_applications (
   availability TEXT,
   notes TEXT,
   status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new', 'contacted', 'accepted', 'archived')),
+  archived_at TEXT,
   created_at TEXT DEFAULT (datetime('now'))
 );
 

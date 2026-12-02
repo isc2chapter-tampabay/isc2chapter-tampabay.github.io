@@ -21,7 +21,7 @@ export async function onRequestGet(context) {
     ).all();
     return Response.json(results || []);
   } catch {
-    return Response.json([]);
+    return Response.json({ error: "Content is temporarily unavailable." }, { status: 503, headers: { "Cache-Control": "no-store" } });
   }
 }
 

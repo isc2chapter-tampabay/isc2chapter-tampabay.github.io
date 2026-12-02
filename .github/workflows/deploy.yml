@@ -18,13 +18,14 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
           cache: npm
       - run: npm ci
+      - run: npm test
       - run: npx @11ty/eleventy
         env:
           API_URL: https://isc2-tampa-bay-chapter.pages.dev
-      - run: npx wrangler@3 pages deploy _site --project-name=isc2-tampa-bay-chapter --branch=${{ github.ref_name }}
+      - run: npx wrangler pages deploy _site --project-name=isc2-tampa-bay-chapter --branch=${{ github.ref_name }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

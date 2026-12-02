@@ -3,6 +3,7 @@ Thumbs.db
 *.swp
 *.swo
 .playwright-mcp/
+.wrangler/
 .claude/
 node_modules/
 _site/

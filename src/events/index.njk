@@ -32,7 +32,7 @@ layout: base.njk
 
         <div class="upcoming-events">
           {% for event in chapterUpcoming %}
-              <div class="event-card event-card--{{ event.type }} animate-on-scroll">
+              <div data-content-event="{{ event.id }}" class="event-card event-card--{{ event.type }} animate-on-scroll">
                 <div class="event-card-top">
                   {# Date badge(s) #}
                   <div class="event-date-group">
@@ -87,7 +87,8 @@ layout: base.njk
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>
                         {{ event.location }}
                       </a>
-                      {% if event.rsvpEnabled !== false %}
+                      {% set registration = event | registration %}
+                      {% if registration.kind == "rsvp" %}
                         <button type="button" class="event-meta-pill event-meta-link js-open-rsvp"
                           data-event-id="{{ event.id or '' }}"
                           data-title="{{ event.title }}"
@@ -95,8 +96,8 @@ layout: base.njk
                           RSVP Now
                         </button>
                       {% endif %}
-                      {% if event.url %}
-                        <a href="{{ event.url }}" target="_blank" rel="noopener" class="event-meta-pill event-meta-cal">Details ↗</a>
+                      {% if registration.url %}
+                        <a href="{{ registration.url }}" target="_blank" rel="noopener" class="event-meta-pill event-meta-cal">{{ registration.label if registration.kind == "external" else "Details" }} ↗</a>
                       {% endif %}
                       <button type="button" class="event-meta-pill event-meta-cal js-add-to-cal"
                         data-title="{{ event.title }}"
@@ -109,6 +110,7 @@ layout: base.njk
                         + Calendar
                       </button>
                     </div>
+                    {% if registration.note %}<p class="event-parking-note">{{ registration.note }}</p>{% endif %}
                     {% if event.parkingInfo %}
                       <p class="event-parking-note">{{ event.parkingInfo }}</p>
                     {% endif %}
@@ -122,7 +124,7 @@ layout: base.njk
                         <span class="event-extra-label">Speakers &amp; Talks</span>
                         <div class="event-extra-speakers">
                           {% for pres in event.presentations %}
-                            <div class="event-extra-speaker">
+                            <div class="event-extra-speaker" data-content-presentation="{{ pres.id }}">
                               {% if pres.image %}
                                 <img src="{{ pres.image }}" alt="{{ pres.speaker or pres.title }}" class="event-extra-avatar">
                               {% else %}
@@ -194,7 +196,7 @@ layout: base.njk
 
         {% for event in events | sortByDate | reverse %}
           {% if not (event.date | isFuture) and not event.isExternal %}
-            <div class="event-card event-card--{{ event.type }} event-card--past">
+            <div data-content-event="{{ event.id }}" class="event-card event-card--{{ event.type }} event-card--past">
               <div class="event-card-top">
                 <div class="event-date-group">
                   <div class="event-date-badge">
@@ -253,7 +255,7 @@ layout: base.njk
                     <span class="event-extra-label">Session Slides &amp; Resources</span>
                     <div class="event-past-resources">
                       {% for pres in event.presentations %}
-                        <div class="event-past-resource-row">
+                        <div class="event-past-resource-row" data-content-presentation="{{ pres.id }}">
                           <div>
                             <strong>{{ pres.title }}</strong>{% if pres.speaker %} <span>by {{ pres.speaker }}</span>{% endif %}
                           </div>

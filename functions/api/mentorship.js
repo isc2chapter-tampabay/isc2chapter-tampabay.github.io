@@ -1,30 +1,7 @@
 // Cloudflare Pages Function: /api/mentorship
 // POST is public (Turnstile protected). GET, PUT, DELETE require Cloudflare Access auth.
 
-function generateId() {
-  const bytes = new Uint8Array(8);
-  crypto.getRandomValues(bytes);
-  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
-}
-
-function isValidEmail(email) {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && email.length <= 254;
-}
-
-async function verifyTurnstile(token, secret, request) {
-  if (!secret) return { success: true };
-  if (!token) return { success: false };
-  const form = new FormData();
-  form.append("secret", secret);
-  form.append("response", token);
-  const ip = request.headers.get("CF-Connecting-IP");
-  if (ip) form.append("remoteip", ip);
-  const res = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
-    method: "POST",
-    body: form,
-  });
-  return res.json();
-}
+import { FormError, textField, emailField, profileField, readForm, verifyPublicForm, formResponse } from "../_lib/forms.js";
 
 export async function onRequestGet(context) {
   const { DB } = context.env;
@@ -40,41 +17,23 @@ export async function onRequestGet(context) {
 }
 
 export async function onRequestPost(context) {
-  const { DB, TURNSTILE_SECRET_KEY } = context.env;
-
-  let body;
-  try {
-    body = await context.request.json();
-  } catch {
-    return Response.json({ ok: false, error: "Invalid request." }, { status: 400 });
-  }
-
-  const name = (body.name || "").trim();
-  const email = (body.email || "").trim().toLowerCase();
-  const linkedin = (body.linkedin || "").trim() || null;
-  const role = ["mentor", "mentee", "both"].includes(body.role) ? body.role : null;
-  const focusAreas = (body.focusAreas || body.focus_areas || "").trim() || null;
-  const bio = (body.bio || "").trim() || null;
-
-  if (!name || !isValidEmail(email) || !role) {
-    return Response.json({ ok: false, error: "Please enter your name, email, and mentorship role." }, { status: 400 });
-  }
-
-  const check = await verifyTurnstile(body.turnstileToken, TURNSTILE_SECRET_KEY, context.request);
-  if (!check.success) {
-    return Response.json({ ok: false, error: "Bot check failed. Please try again." }, { status: 403 });
-  }
-
-  const id = generateId();
-  await DB.prepare(
-    `INSERT INTO mentorship_requests (id, name, email, linkedin, role, focus_areas, bio)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`
-  ).bind(id, name, email, linkedin, role, focusAreas, bio).run();
-
-  return Response.json({
-    ok: true,
-    message: "You're on the mentorship interest list! We're gathering signups until we have enough mentors and mentees to launch, and we'll reach out once we're ready to start matching.",
-  }, { status: 201 });
+  return formResponse(async () => {
+    const { DB } = context.env;
+    const body = await readForm(context.request);
+    const name = textField(body.name, 'Full name', 120, true);
+    const email = emailField(body.email);
+    const linkedin = profileField(body.linkedin);
+    const role = ['mentor', 'mentee', 'both'].includes(body.role) ? body.role : null;
+    if (!role) throw new FormError('Please select a mentorship role.');
+    const focusAreas = textField(body.focusAreas ?? body.focus_areas, 'Focus areas', 500) || null;
+    const bio = textField(body.bio, 'Background and goals', 2000) || null;
+    await verifyPublicForm(context, body, email);
+    await DB.prepare(`INSERT INTO mentorship_requests (id, name, email, linkedin, role, focus_areas, bio)
+      SELECT ?, ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (
+        SELECT 1 FROM mentorship_requests WHERE email = ? AND status IN ('new', 'matched'))`)
+      .bind(crypto.randomUUID(), name, email, linkedin, role, focusAreas, bio, email).run();
+    return Response.json({ ok: true, message: "Your mentorship interest has been received. Existing requests are unchanged. The program is not yet active; we'll contact you when matching is ready. Contact the chapter to update your details." });
+  });
 }
 
 export async function onRequestPut(context) {
@@ -84,8 +43,8 @@ export async function onRequestPut(context) {
 
   const status = ["new", "matched", "archived"].includes(body.status) ? body.status : "new";
   await DB.prepare(
-    "UPDATE mentorship_requests SET status=? WHERE id=?"
-  ).bind(status, body.id).run();
+    "UPDATE mentorship_requests SET status=?, archived_at=CASE WHEN ? = 'archived' THEN COALESCE(archived_at, datetime('now')) ELSE NULL END WHERE id=?"
+  ).bind(status, status, body.id).run();
 
   const updated = await DB.prepare("SELECT * FROM mentorship_requests WHERE id = ?").bind(body.id).first();
   return Response.json(updated);

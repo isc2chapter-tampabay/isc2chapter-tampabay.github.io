@@ -1,30 +1,8 @@
 // Cloudflare Pages Function: /api/rsvps
-// POST is public (Turnstile protected). GET and DELETE require Cloudflare Access auth.
+// POST is public (Turnstile protected). GET, PUT and DELETE require Cloudflare Access auth.
 
-function generateId() {
-  const bytes = new Uint8Array(8);
-  crypto.getRandomValues(bytes);
-  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
-}
-
-function isValidEmail(email) {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && email.length <= 254;
-}
-
-async function verifyTurnstile(token, secret, request) {
-  if (!secret) return { success: true }; // Local dev fallback when secret isn't set
-  if (!token) return { success: false };
-  const form = new FormData();
-  form.append("secret", secret);
-  form.append("response", token);
-  const ip = request.headers.get("CF-Connecting-IP");
-  if (ip) form.append("remoteip", ip);
-  const res = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
-    method: "POST",
-    body: form,
-  });
-  return res.json();
-}
+import { FormError, textField, emailField, readForm, verifyPublicForm, formResponse } from "../_lib/forms.js";
+import eventPolicy from "../../src/js/event-policy.js";
 
 export async function onRequestGet(context) {
   const { DB } = context.env;
@@ -51,69 +29,46 @@ export async function onRequestGet(context) {
 }
 
 export async function onRequestPost(context) {
-  const { DB, TURNSTILE_SECRET_KEY } = context.env;
+  return formResponse(async () => {
+    const { DB } = context.env;
+    const body = await readForm(context.request);
+    const eventId = textField(body.eventId ?? body.event_id, 'Event', 100, true);
+    const name = textField(body.name, 'Full name', 120, true);
+    const email = emailField(body.email);
+    const isc2Id = textField(body.isc2Id ?? body.isc2_id, 'ISC2 Member ID', 20) || null;
+    if (isc2Id && !/^\d{1,20}$/.test(isc2Id)) throw new FormError('ISC2 Member ID must contain digits only.');
+    const notes = textField(body.notes, 'Dietary or accessibility notes', 400) || null;
+    const membership = body.isMember ?? body.is_member ?? false;
+    if (typeof membership !== 'boolean') throw new FormError('Membership selection must be true or false.');
+    await verifyPublicForm(context, body, email);
 
-  let body;
-  try {
-    body = await context.request.json();
-  } catch {
-    return Response.json({ ok: false, error: "Invalid request." }, { status: 400 });
-  }
+    const ev = await DB.prepare('SELECT * FROM events WHERE id = ? AND hidden = 0').bind(eventId).first();
+    if (!ev) throw new FormError('Event not found.', 404);
+    if (eventPolicy.registration(ev).kind !== 'rsvp') {
+      throw new FormError('Chapter RSVP is closed or registration is handled by the organizer. Please check the event details.', 409);
+    }
 
-  const eventId = (body.eventId || body.event_id || "").trim();
-  const name = (body.name || "").trim();
-  const email = (body.email || "").trim().toLowerCase();
-  const isMember = body.isMember || body.is_member ? 1 : 0;
-  const isc2Id = (body.isc2Id || body.isc2_id || "").trim() || null;
-  const notes = (body.notes || "").trim().slice(0, 400) || null;
+    // Duplicate submissions cannot change another person's registration or reveal it.
+    await DB.prepare(`INSERT INTO rsvps (id, event_id, name, email, is_member, isc2_id, notes)
+      VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(event_id, email) DO NOTHING`)
+      .bind(crypto.randomUUID(), eventId, name, email, membership ? 1 : 0, isc2Id, notes).run();
+    return Response.json({ ok: true, message: 'Your RSVP request has been received. If you already registered, your existing details are unchanged. For corrections or cancellation, contact membership@isc2chapter-tampabay.org.' });
+  });
+}
 
-  if (!eventId) {
-    return Response.json({ ok: false, error: "Event is required." }, { status: 400 });
-  }
-  if (!name) {
-    return Response.json({ ok: false, error: "Please enter your full name." }, { status: 400 });
-  }
-  if (!isValidEmail(email)) {
-    return Response.json({ ok: false, error: "Please enter a valid email address." }, { status: 400 });
-  }
-
-  const check = await verifyTurnstile(body.turnstileToken, TURNSTILE_SECRET_KEY, context.request);
-  if (!check.success) {
-    return Response.json({ ok: false, error: "Bot check failed. Please try again." }, { status: 403 });
-  }
-
-  // Ensure event exists and is public
-  const ev = await DB.prepare("SELECT id, title FROM events WHERE id = ? AND hidden = 0").bind(eventId).first();
-  if (!ev) {
-    return Response.json({ ok: false, error: "Event not found." }, { status: 404 });
-  }
-
-  // Upsert by (event_id, email) so attendees can update their details cleanly
-  const existing = await DB.prepare(
-    "SELECT id FROM rsvps WHERE event_id = ? AND email = ?"
-  ).bind(eventId, email).first();
-
-  if (existing) {
-    await DB.prepare(
-      "UPDATE rsvps SET name=?, is_member=?, isc2_id=?, notes=? WHERE id=?"
-    ).bind(name, isMember, isc2Id, notes, existing.id).run();
-    return Response.json({
-      ok: true,
-      updated: true,
-      message: `Your RSVP for ${ev.title} has been updated. See you there!`,
-    });
-  }
-
-  const id = generateId();
-  await DB.prepare(
-    `INSERT INTO rsvps (id, event_id, name, email, is_member, isc2_id, notes)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`
-  ).bind(id, eventId, name, email, isMember, isc2Id, notes).run();
-
-  return Response.json({
-    ok: true,
-    message: `You're on the list for ${ev.title}! We look forward to seeing you there.`,
-  }, { status: 201 });
+// Access middleware protects this officer-only attendance endpoint.
+export async function onRequestPut(context) {
+  return formResponse(async () => {
+    const body = await readForm(context.request);
+    const id = textField(body.id, 'RSVP', 100, true);
+    if (typeof body.attended !== 'boolean') throw new FormError('Attendance must be true or false.');
+    const { DB } = context.env;
+    const existing = await DB.prepare('SELECT id FROM rsvps WHERE id = ?').bind(id).first();
+    if (!existing) throw new FormError('RSVP not found.', 404);
+    await DB.prepare("UPDATE rsvps SET attended = ?, attended_at = CASE WHEN ? = 1 THEN COALESCE(attended_at, datetime('now')) ELSE NULL END WHERE id = ?")
+      .bind(body.attended ? 1 : 0, body.attended ? 1 : 0, id).run();
+    return Response.json(await DB.prepare('SELECT * FROM rsvps WHERE id = ?').bind(id).first());
+  });
 }
 
 export async function onRequestDelete(context) {

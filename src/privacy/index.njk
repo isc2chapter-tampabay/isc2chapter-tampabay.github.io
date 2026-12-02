@@ -1,0 +1,29 @@
+---
+title: "Privacy and Your Information"
+description: "How the ISC2 Tampa Bay Chapter uses website forms and how to request corrections or deletion."
+layout: base.njk
+---
+<div class="page-header">
+  <div class="container">
+    <h1>Privacy and Your Information</h1>
+    <p class="page-header-subtitle">What you share with the chapter and how to contact us about it.</p>
+  </div>
+</div>
+<section class="content-section">
+  <div class="container" style="max-width:800px;">
+    <h2>Event RSVPs</h2>
+    <p>We collect your name and email to organize attendance and contact you about the event. The chapter membership checkbox is self-reported. Your optional ISC2 Member ID helps officers prepare CPE submissions after attendance is confirmed.</p>
+    <p>Dietary or accessibility notes are optional and visible to authorized chapter officers. Share only the practical accommodation you need, such as step-free access, rather than a diagnosis or other sensitive history.</p>
+    <h2>Volunteer and Mentorship Interest</h2>
+    <p>Officers use your contact details and optional background, availability, and LinkedIn profile to follow up about your selected program or role. Mentorship and study groups are gathering interest and are not yet active.</p>
+    <h2>Email Announcements and Membership Payments</h2>
+    <p>Mailchimp processes email signups and confirmation messages. You can unsubscribe using the link in an announcement email. Stripe handles membership checkout and billing; this website does not collect your card details. Review the provider's terms and privacy information when using those services.</p>
+    <h2>Website Services</h2>
+    <p>Cloudflare hosts the website, stores form submissions, and provides the Turnstile bot check. The bot check receives technical information about the request, including your IP address. The application uses short-lived keyed hashes for form rate limiting rather than storing raw IP addresses in its rate-limit table.</p>
+    <p>The site loads fonts from Google Fonts. External links, including LinkedIn, Discord, conference registration, and speaker submissions, are operated by their respective providers. Your theme preference is stored in your browser. Cloudflare Access protects officer administration.</p>
+    <h2>Access, Corrections, and Deletion</h2>
+    <p>Form submissions are available to authorized chapter officers, not the public attendee list. Event descriptions, speaker resources, and website uploads are public materials, so they should not contain private attendee information.</p>
+    <p>Repeated public submissions do not overwrite an existing RSVP or application. To correct or cancel an RSVP, change an application, or request deletion, email <a href="mailto:{{ site.email }}">{{ site.email }}</a>, preferably from the address used in the form. An officer may ask you to verify the request before changing records.</p>
+    <p>The chapter reviews stored information for operational need. Contact us about deleting data that is no longer needed. No automatic deletion deadline is promised here until the chapter has approved and enabled its retention schedule; exported officer records and service-provider records may require separate handling.</p>
+  </div>
+</section>

@@ -18,7 +18,7 @@ layout: base.njk
       {% if updates and updates.length %}
         <div class="updates-feed">
           {% for u in updates %}
-            <article class="update-feed-card{% if u.level == 'critical' %} update-feed-card--critical{% elseif u.pinned %} update-feed-card--pinned{% endif %}">
+            <article data-content-update="{{ u.id }}" class="update-feed-card{% if u.level == 'critical' %} update-feed-card--critical{% elseif u.pinned %} update-feed-card--pinned{% endif %}">
               <div class="update-card-top">
                 <span class="update-date">{{ u.date | dateFormatLong }}</span>
                 <div class="update-badges">

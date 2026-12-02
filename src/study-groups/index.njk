@@ -60,6 +60,7 @@ layout: base.njk
           <input type="email" id="studyGroupEmail" name="email" placeholder="your@email.com" autocomplete="email" required>
           <button type="submit" class="btn subscribe-submit">Join Interest List</button>
         </div>
+        {% include "form-privacy.njk" %}
         <div class="cf-turnstile" data-sitekey="{{ site.turnstile.siteKey }}"></div>
         <p class="subscribe-feedback" role="status" aria-live="polite"></p>
       </form>

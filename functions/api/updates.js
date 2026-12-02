@@ -1,3 +1,5 @@
+import { PUBLIC_UPDATE_WHERE } from "../_lib/public-content.js";
+
 function generateId() {
   const bytes = new Uint8Array(8);
   crypto.getRandomValues(bytes);
@@ -19,15 +21,14 @@ export async function onRequestGet(context) {
     } else {
       const res = await DB.prepare(
         `SELECT * FROM updates
-         WHERE published = 1
-           AND (expires_at IS NULL OR expires_at = '' OR expires_at >= date('now'))
+         WHERE ${PUBLIC_UPDATE_WHERE}
          ORDER BY pinned DESC, date DESC, created_at DESC`
       ).all();
       results = res.results;
     }
     return Response.json(results || []);
   } catch {
-    return Response.json([]);
+    return Response.json({ error: "Content is temporarily unavailable." }, { status: 503, headers: { "Cache-Control": "no-store" } });
   }
 }
 

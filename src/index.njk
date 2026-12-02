@@ -33,7 +33,7 @@ layout: base.njk
       <div id="home-events-dynamic" data-linkedin="{{ site.social.linkedin }}">
         {% if chapterUpcoming.length %}
           {% set featured = chapterUpcoming[0] %}
-          <article class="mag-feature-grid">
+          <article class="mag-feature-grid" data-content-event="{{ featured.id }}">
             <!-- Left: Visual Poster / Event Flyer -->
             <div class="mag-poster-col">
               {% if featured.image %}
@@ -123,7 +123,7 @@ layout: base.njk
                   <div class="mag-sublabel">Featured Speakers</div>
                   <div class="mag-speakers-grid">
                     {% for pres in featured.presentations %}
-                      <div class="mag-speaker-item">
+                      <div class="mag-speaker-item" data-content-presentation="{{ pres.id }}">
                         {% if pres.image %}
                           <img class="mag-speaker-avatar" src="{{ pres.image }}" alt="{{ pres.speaker or pres.title }}">
                         {% else %}
@@ -149,7 +149,8 @@ layout: base.njk
               {% endif %}
 
               <div class="mag-actions">
-                {% if featured.rsvpEnabled !== false %}
+                {% set registration = featured | registration %}
+                {% if registration.kind == "rsvp" %}
                   <button type="button" class="btn btn--pill js-open-rsvp"
                     data-event-id="{{ featured.id or '' }}"
                     data-title="{{ featured.title }}"
@@ -158,9 +159,10 @@ layout: base.njk
                   </button>
                 {% endif %}
                 <p class="mag-join-line">{% if featured.membersOnly %}Members only. Not a member yet? {% else %}Not a member yet? {% endif %}<a href="/membership/">Join for $20/yr →</a></p>
-                {% if featured.url %}
-                  <a href="{{ featured.url }}" target="_blank" rel="noopener" class="btn-outline-pill">Event Details ↗</a>
+                {% if registration.url %}
+                  <a href="{{ registration.url }}" target="_blank" rel="noopener" class="btn-outline-pill">{{ registration.label if registration.kind == "external" else "Event Details" }} ↗</a>
                 {% endif %}
+                {% if registration.note %}<p>{{ registration.note }}</p>{% endif %}
                 <button type="button" class="btn-outline-pill js-add-to-cal"
                   data-title="{{ featured.title }}"
                   data-date="{{ featured.date }}"
@@ -257,7 +259,7 @@ layout: base.njk
         {% for u in generalUpdates %}
           {% if shown < 2 or (shown < 3 and not secondaryUpcoming.length) %}
             {% set shown = shown + 1 %}
-            <article class="newsroom-item{% if u.pinned %} newsroom-item--green{% else %} newsroom-item--slate{% endif %}">
+            <article data-content-update="{{ u.id }}" class="newsroom-item{% if u.pinned %} newsroom-item--green{% else %} newsroom-item--slate{% endif %}">
               <div class="newsroom-meta">
                 <span>{{ u.date | dateFormatLong }}</span>
                 <span>·</span>
@@ -283,7 +285,7 @@ layout: base.njk
         {% for ev in secondaryUpcoming | sortByDate %}
           {% if shown < 3 %}
             {% set shown = shown + 1 %}
-            <article class="newsroom-item{% if ev.isExternal %} newsroom-item--amber{% else %} newsroom-item--green{% endif %}">
+            <article data-content-event="{{ ev.id }}" class="newsroom-item{% if ev.isExternal %} newsroom-item--amber{% else %} newsroom-item--green{% endif %}">
               <div class="newsroom-meta">
                 <span>{{ ev.date | dateMonth }} {{ ev.date | dateDay }}</span>
                 <span>·</span>
@@ -314,7 +316,7 @@ layout: base.njk
         <div class="more-events-items">
           {% for ev in secondaryUpcoming | sortByDate %}
             {% if loop.index0 >= 1 and loop.index0 < 4 %}
-              <div class="more-event-pill{% if ev.isExternal %} more-event-pill--community{% endif %}">
+              <div data-content-event="{{ ev.id }}" class="more-event-pill{% if ev.isExternal %} more-event-pill--community{% endif %}">
                 <span class="more-event-date">{{ ev.date | dateMonth }} {{ ev.date | dateDay }}</span>
                 {% if ev.isExternal %}<span class="more-event-host">{{ ev.hostOrg or "Community" }}</span>{% endif %}
                 <span class="more-event-title">{{ ev.title }}</span>
@@ -545,6 +547,7 @@ layout: base.njk
               <input type="email" id="footerSubscribeEmail" name="email" placeholder="your@email.com" autocomplete="email" required>
               <button type="submit" class="btn subscribe-submit">Subscribe</button>
             </div>
+            {% include "form-privacy.njk" %}
             <div class="cf-turnstile" data-sitekey="{{ site.turnstile.siteKey }}" data-size="flexible"></div>
             <p class="subscribe-feedback" role="status" aria-live="polite"></p>
           </form>

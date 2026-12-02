@@ -25,7 +25,7 @@ layout: base.njk
       {% if communityUpcoming.length %}
         <div class="community-events-block">
           {% for event in communityUpcoming %}
-            <div class="event-card event-card--external">
+            <div class="event-card event-card--external" data-content-event="{{ event.id }}">
               <div class="event-card-top">
                 <div class="event-date-group">
                   <div class="event-date-badge">

@@ -29,9 +29,7 @@ layout: base.njk
         </div>
         <div class="resources-tag-filters" id="resources-tag-filters">
           <button type="button" class="filter-tag-btn active" data-tag="">All Topics</button>
-          {% for tag in publishedPres | uniqueTags %}
-            <button type="button" class="filter-tag-btn" data-tag="{{ tag | lower }}">{{ tag }}</button>
-          {% endfor %}
+
         </div>
       </div>
 
@@ -41,7 +39,7 @@ layout: base.njk
           <div class="resource-grid">
             {% for pres in publishedPres | sort(true, false, "date") %}
               {% if (pres.date | dateYear) == year %}
-                <div class="resource-card animate-on-scroll"
+                <div class="resource-card animate-on-scroll" data-content-presentation="{{ pres.id }}"
                   data-search="{{ (pres.title + ' ' + pres.speaker + ' ' + pres.event + ' ' + (pres.description or '') + ' ' + (pres.tags | join(' '))) | lower }}"
                   data-tags="{{ (pres.tags | join('|')) | lower }}">
                   {% if pres.image %}

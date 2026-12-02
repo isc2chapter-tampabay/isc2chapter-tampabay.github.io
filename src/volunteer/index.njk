@@ -86,30 +86,31 @@ layout: base.njk
           <div class="native-form-row">
             <div class="native-field">
               <label for="vol-name">Full Name *</label>
-              <input type="text" id="vol-name" name="name" autocomplete="name" required placeholder="Jane Doe">
+              <input type="text" id="vol-name" name="name" maxlength="120" autocomplete="name" required placeholder="Jane Doe">
             </div>
             <div class="native-field">
               <label for="vol-email">Email Address *</label>
-              <input type="email" id="vol-email" name="email" autocomplete="email" required placeholder="jane@company.com">
+              <input type="email" id="vol-email" name="email" maxlength="254" autocomplete="email" required placeholder="jane@company.com">
             </div>
           </div>
 
           <div class="native-form-row">
             <div class="native-field">
               <label for="vol-linkedin">LinkedIn Profile <span class="field-opt">(optional)</span></label>
-              <input type="url" id="vol-linkedin" name="linkedin" placeholder="https://linkedin.com/in/...">
+              <input type="url" id="vol-linkedin" name="linkedin" maxlength="500" placeholder="https://linkedin.com/in/...">
             </div>
             <div class="native-field">
               <label for="vol-availability">Availability <span class="field-opt">(optional)</span></label>
-              <input type="text" id="vol-availability" name="availability" placeholder="e.g. 2-4 hrs/month, quarterly meetings, BSides">
+              <input type="text" id="vol-availability" name="availability" maxlength="500" placeholder="e.g. 2-4 hrs/month, quarterly meetings, BSides Tampa">
             </div>
           </div>
 
           <div class="native-field">
             <label for="vol-notes">Relevant Experience or Note <span class="field-opt">(optional)</span></label>
-            <textarea id="vol-notes" name="notes" rows="4" placeholder="Tell us a bit about your background or why you're interested in this role."></textarea>
+            <textarea id="vol-notes" name="notes" maxlength="2000" rows="4" placeholder="Tell us a bit about your background or why you're interested in this role."></textarea>
           </div>
 
+          {% include "form-privacy.njk" %}
           <div class="cf-turnstile" data-sitekey="{{ site.turnstile.siteKey }}" data-size="flexible"></div>
           <p class="subscribe-feedback" role="status" aria-live="polite"></p>
 

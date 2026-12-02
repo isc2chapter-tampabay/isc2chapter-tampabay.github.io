@@ -26,7 +26,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Poppins:wght@600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/css/style.css?v=20261209">
+  <link rel="stylesheet" href="/css/style.css?v=20261201-security1">
 </head>
 <body>
   <a href="#main-content" class="skip-link">Skip to main content</a>
@@ -62,11 +62,11 @@
           <div class="native-form-row">
             <div class="native-field">
               <label for="rsvp-name">Full Name *</label>
-              <input type="text" id="rsvp-name" name="name" autocomplete="name" required placeholder="Jane Doe">
+              <input type="text" id="rsvp-name" name="name" maxlength="120" autocomplete="name" required placeholder="Jane Doe">
             </div>
             <div class="native-field">
               <label for="rsvp-email">Email Address *</label>
-              <input type="email" id="rsvp-email" name="email" autocomplete="email" required placeholder="jane@company.com">
+              <input type="email" id="rsvp-email" name="email" maxlength="254" autocomplete="email" required placeholder="jane@company.com">
             </div>
           </div>
           <div class="native-field rsvp-member-row">
@@ -81,13 +81,14 @@
           </div>
           <div class="native-field">
             <label for="rsvp-isc2-id">ISC2 Member ID <span class="field-opt">(optional)</span></label>
-            <input type="text" id="rsvp-isc2-id" name="isc2Id" placeholder="e.g. 123456">
+            <input type="text" id="rsvp-isc2-id" name="isc2Id" maxlength="20" inputmode="numeric" pattern="[0-9]{1,20}" placeholder="e.g. 123456">
             <span class="field-hint">Include your ISC2 ID if you'd like the chapter to submit your Group A CPE credits after the meeting.</span>
           </div>
           <div class="native-field">
             <label for="rsvp-notes">Dietary or Accessibility Notes <span class="field-opt">(optional)</span></label>
-            <input type="text" id="rsvp-notes" name="notes" placeholder="e.g. Vegetarian lunch, parking question">
+            <input type="text" id="rsvp-notes" name="notes" maxlength="400" placeholder="e.g. Vegetarian lunch, parking question">
           </div>
+          {% include "form-privacy.njk" %}
           <div class="cf-turnstile" id="rsvp-turnstile" data-sitekey="{{ site.turnstile.siteKey }}" data-size="flexible"></div>
           <p class="subscribe-feedback" id="rsvp-feedback" role="status" aria-live="polite"></p>
           <div class="native-form-actions">
@@ -139,20 +140,11 @@
   <!-- Subtle Site Toast -->
   <div id="site-toast" class="site-toast" role="status" aria-live="polite" hidden></div>
 
-  <script>
-    const observer = new IntersectionObserver((entries) => {
-      entries.forEach(e => { if (e.isIntersecting) e.target.classList.add('visible'); });
-    }, { threshold: 0.01, rootMargin: '0px 0px 260px 0px' });
-    document.querySelectorAll('.animate-on-scroll').forEach(el => observer.observe(el));
-    window.__scrollObserver = observer;
-    // Safety fallback so scrolled or anchor-jumped cards are never stuck hidden
-    setTimeout(() => {
-      document.querySelectorAll('.animate-on-scroll').forEach(el => el.classList.add('visible'));
-    }, 800);
-  </script>
-  <script src="/js/dynamic.js?v=20261209"></script>
-  <script src="/js/ux-extras.js?v=20261209" defer></script>
-  <script src="/js/subscribe.js?v=20261209" defer></script>
+  <script src="/js/event-policy.js?v=20261201-security1"></script>
+  <script src="/js/dialogs.js?v=20261201-security1"></script>
+  <script src="/js/dynamic.js?v=20261201-security1"></script>
+  <script src="/js/ux-extras.js?v=20261201-security1" defer></script>
+  <script src="/js/subscribe.js?v=20261201-security1" defer></script>
   <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" defer></script>
 </body>
 </html>

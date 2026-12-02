@@ -1,3 +1,5 @@
+import { filterPublicHtml, publicContentIds } from "./_lib/public-content.js";
+
 // Cloudflare Access JWT verification middleware
 // Denies by default: every write, and every /api/* or /admin/* request, needs a
 // valid Access token unless it is explicitly listed as public below.
@@ -107,30 +109,67 @@ function isPublic(method, path, searchParams) {
   return !path.startsWith("/api/") && path !== "/api" && !path.startsWith("/admin");
 }
 
+const SECURITY_POLICY = "frame-ancestors 'none'; object-src 'none'; base-uri 'self'";
+const REPORT_ONLY_POLICY = "default-src 'self'; script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' https: data:; connect-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com https://www.youtube.com https://www.youtube-nocookie.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'";
+
+function secureResponse(response, privateResponse = false) {
+  const headers = new Headers(response.headers);
+  // Keep stronger per-route policies, including the upload sandbox.
+  if (!headers.has('Content-Security-Policy')) headers.set('Content-Security-Policy', SECURITY_POLICY);
+  headers.set('X-Content-Type-Options', 'nosniff');
+  headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  headers.set('X-Frame-Options', 'DENY');
+  if ((headers.get('Content-Type') || '').toLowerCase().includes('text/html')) {
+    headers.set('Content-Security-Policy-Report-Only', REPORT_ONLY_POLICY);
+    headers.delete('Content-Length');
+  }
+  if (privateResponse) {
+    headers.set('Cache-Control', 'private, no-store');
+    headers.set('CDN-Cache-Control', 'no-store');
+    headers.set('Cloudflare-CDN-Cache-Control', 'no-store');
+    headers.delete('ETag');
+    headers.delete('Last-Modified');
+  }
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+}
+
 export async function onRequest(context) {
   const { request, env } = context;
   const url = new URL(request.url);
+  const path = normalizePath(url.pathname);
+  const local = LOCAL_HOSTS.has(url.hostname);
+  const publicRequest = isPublic(request.method, path, url.searchParams);
 
-  if (isPublic(request.method, normalizePath(url.pathname), url.searchParams)) {
-    return context.next();
+  if (!publicRequest && !(local && !env.CF_ACCESS_TEAM_DOMAIN)) {
+    if (!env.CF_ACCESS_TEAM_DOMAIN || !env.CF_ACCESS_AUD) {
+      return secureResponse(new Response('Authentication is not configured', { status: 503 }), true);
+    }
+    const payload = await verifyJwt(request, env);
+    if (!payload) return secureResponse(new Response('Unauthorized', { status: 401 }), true);
+    context.data.user = payload;
   }
 
-  // Local development only: skip auth when Access is not configured
-  if (LOCAL_HOSTS.has(url.hostname) && !env.CF_ACCESS_TEAM_DOMAIN) {
-    return context.next();
+  // Always fetch a complete page so a stale conditional response cannot bypass filtering.
+  let nextRequest = request;
+  if (publicRequest && ['GET', 'HEAD'].includes(request.method) && !path.startsWith('/api/') && /(?:\/[^.]*|\.html)$/.test(path)) {
+    const headers = new Headers(request.headers);
+    headers.delete('If-None-Match');
+    headers.delete('If-Modified-Since');
+    nextRequest = new Request(request, { headers });
   }
-
-  // Anywhere else, missing configuration must never open the door
-  if (!env.CF_ACCESS_TEAM_DOMAIN || !env.CF_ACCESS_AUD) {
-    return new Response("Authentication is not configured", { status: 503 });
+  let response = await context.next(nextRequest);
+  const isHtml = (response.headers.get('Content-Type') || '').toLowerCase().includes('text/html');
+  if (publicRequest && isHtml && ['GET', 'HEAD'].includes(request.method) && !(local && !env.DB)) {
+    try {
+      const ids = await publicContentIds(env.DB);
+      if (request.method === 'HEAD') {
+        response = new Response(null, { status: response.status, statusText: response.statusText, headers: response.headers });
+      } else {
+        response = filterPublicHtml(response, ids);
+      }
+    } catch {
+      return secureResponse(new Response(request.method === 'HEAD' ? null : 'Content is temporarily unavailable.', { status: 503 }), true);
+    }
   }
-
-  const payload = await verifyJwt(request, env);
-  if (!payload) {
-    return new Response("Unauthorized", { status: 401 });
-  }
-
-  // Attach user info to request for downstream handlers
-  context.data.user = payload;
-  return context.next();
+  return secureResponse(response, !publicRequest || isHtml);
 }

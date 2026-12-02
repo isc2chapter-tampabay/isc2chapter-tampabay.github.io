@@ -277,7 +277,7 @@ function buildImageUploadField(initialUrl, prefix, isRect = false, allowUrlInput
     wrap.appendChild(el('div', { style: 'margin-bottom:8px;' }, urlInput));
   }
 
-  const fileInput = el('input', { type: 'file', accept: 'image/*' });
+  const fileInput = el('input', { type: 'file', accept: 'image/png,image/jpeg,image/gif,image/webp' });
   fileInput.addEventListener('change', async () => {
     const url = await uploadFileRaw(fileInput, prefix);
     if (url) {
@@ -771,7 +771,7 @@ function showEventForm(id, opts = {}) {
       const slidesInput = el('input', { value: draft.slides, placeholder: 'Google Slides link or upload below (optional until after event)' });
       slidesInput.addEventListener('input', () => { draft.slides = slidesInput.value; });
 
-      const slidesFile = el('input', { type: 'file', accept: '.pdf,.pptx,.ppt,.key' });
+      const slidesFile = el('input', { type: 'file', accept: '.pdf' });
       slidesFile.addEventListener('change', async () => {
         const url = await uploadFileRaw(slidesFile, 'slides');
         if (url) {
@@ -844,7 +844,7 @@ function showEventForm(id, opts = {}) {
         ),
         el('div', { className: 'form-group' },
           el('div', { className: 'file-upload-area' },
-            el('span', { className: 'form-hint', style: 'margin:0;' }, 'Upload slide file:'),
+            el('span', { className: 'form-hint', style: 'margin:0;' }, 'PDF up to 25 MB; export other formats to PDF or link externally.'),
             slidesFile
           )
         ),
@@ -1455,6 +1455,7 @@ function renderPresentations() {
   for (const p of presentations) {
     const linkedEvent = p.event_id ? events.find((e) => e.id === p.event_id) : null;
     const badges = [];
+    if (p.hidden || linkedEvent?.hidden) badges.push(el('span', { className: 'badge badge--muted' }, 'Hidden / draft'));
     if (linkedEvent) badges.push(el('span', { className: 'badge badge--green' }, `Linked: ${linkedEvent.title}`));
     else badges.push(el('span', { className: 'badge badge--muted' }, 'Standalone'));
     if (p.slides) badges.push(el('span', { className: 'badge badge--navy' }, 'Slides'));
@@ -1483,6 +1484,9 @@ function renderPresentations() {
 function showPresentationForm(id) {
   const p = id ? presentations.find((x) => x.id === id) : null;
   const title = p ? 'Edit Presentation / Resource' : 'Add Standalone Resource';
+  const hiddenCb = el('input', { type: 'checkbox', checked: Boolean(p?.hidden) });
+  let hiddenChanged = false;
+  hiddenCb.addEventListener('change', () => { hiddenChanged = true; });
 
   const titleInput = el('input', { name: 'title', required: true, value: p?.title || '' });
   const speakerInput = el('input', { name: 'speaker', value: p?.speaker || '' });
@@ -1506,7 +1510,7 @@ function showPresentationForm(id) {
     }
   });
 
-  const slidesUpload = el('input', { type: 'file', accept: '.pdf,.pptx,.ppt,.key' });
+  const slidesUpload = el('input', { type: 'file', accept: '.pdf' });
   slidesUpload.addEventListener('change', async () => {
     const url = await uploadFileRaw(slidesUpload, 'slides');
     if (url) slidesInput.value = url;
@@ -1517,6 +1521,10 @@ function showPresentationForm(id) {
 
   const form = el('form', null,
     formGroup('Link to Event (optional)', eventSelect, 'Selecting an event auto-fills Date and Event Name and shows this talk on the event card.'),
+    el('div', { className: 'form-group' },
+      el('label', { className: 'form-checkbox' }, hiddenCb, 'Hidden / draft resource'),
+      el('p', { className: 'form-hint' }, 'Hidden resources stay private. Resources linked to a hidden event stay private even when this option is off.')
+    ),
     formGroup('Title *', titleInput),
     formRow(
       formGroup('Speaker', speakerInput),
@@ -1528,7 +1536,7 @@ function showPresentationForm(id) {
       formGroup('Event Name *', eventInput)
     ),
     formGroup('Description', descInput),
-    formGroup('Slides URL or Upload', slidesInput, 'Paste a Google Slides link or upload a file below'),
+    formGroup('Slides URL or Upload', slidesInput, 'PDF up to 25 MB; export other formats to PDF or link externally.'),
     el('div', { className: 'form-group' },
       el('div', { className: 'file-upload-area' }, slidesUpload)
     ),
@@ -1557,6 +1565,8 @@ function showPresentationForm(id) {
       image: headshotField.getValue(),
       tags: tagsWidget.getTags()
     };
+    // Preserve inherited privacy when detaching unless the admin changes it.
+    if (!id || hiddenChanged) body.hidden = hiddenCb.checked;
     if (id) body.id = id;
 
     try {
@@ -1594,7 +1604,14 @@ async function deletePresentation(id) {
 // =====================================================================
 
 function downloadCsv(filename, headers, rows) {
-  const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  // CSV quoting stops separator escapes, but not spreadsheet formulas. Prefix
+  // risky text with an apostrophe, including formulas hidden behind whitespace,
+  // control or format characters. Ordinary machine-import values stay unchanged.
+  const esc = (v) => {
+    const text = String(v ?? '');
+    const risky = /^[\s\p{Cc}\p{Cf}]*[=+@-]/u.test(text.normalize('NFKC'));
+    return `"${(risky ? "'" + text : text).replace(/"/g, '""')}"`;
+  };
   const lines = [headers.map(esc).join(','), ...rows.map((r) => r.map(esc).join(','))];
   const blob = new Blob([lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
   const url = URL.createObjectURL(blob);
@@ -1618,14 +1635,19 @@ async function showRsvpsModal(ev) {
 
     const memberCount = rows.filter((r) => r.is_member).length;
     const guestCount = rows.length - memberCount;
-    const isc2Count = rows.filter((r) => r.isc2_id).length;
+    const isc2Count = rows.filter((r) => /^\d+$/.test(String(r.isc2_id || ''))).length;
+    const status = el('p', { className: 'rsvp-status', role: 'status', 'aria-live': 'polite', 'aria-atomic': 'true' });
+    const attendedCount = el('span', { className: 'badge badge--green' });
+    const refreshCount = () => { attendedCount.textContent = `${rows.filter((r) => r.attended === 1).length} Attended`; };
+    refreshCount();
 
     const toolbar = el('div', { className: 'rsvp-toolbar' },
       el('div', { className: 'rsvp-stats' },
         el('span', { className: 'badge badge--green' }, `${rows.length} Total`),
         el('span', { className: 'badge badge--navy' }, `${memberCount} Members`),
         el('span', { className: 'badge badge--muted' }, `${guestCount} Guests`),
-        el('span', { className: 'badge badge--navy' }, `${isc2Count} with ISC2 ID`)
+        el('span', { className: 'badge badge--navy' }, `${isc2Count} with numeric ISC2 ID`),
+        attendedCount
       ),
       el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;' },
         el('button', {
@@ -1634,8 +1656,8 @@ async function showRsvpsModal(ev) {
           onclick: () => {
             downloadCsv(
               `rsvps-${ev.date}.csv`,
-              ['Name', 'Email', 'Chapter Member', 'ISC2 Member ID', 'Notes', 'Submitted At'],
-              rows.map((r) => [r.name, r.email, r.is_member ? 'Yes' : 'No', r.isc2_id || '', r.notes || '', r.created_at || ''])
+              ['Name', 'Email', 'Chapter Member', 'ISC2 Member ID', 'Notes', 'Submitted At', 'Attendance Confirmed', 'Attendance Confirmed At'],
+              rows.map((r) => [r.name, r.email, r.is_member ? 'Yes' : 'No', r.isc2_id || '', r.notes || '', r.created_at || '', r.attended === 1 ? 'Yes' : 'No', r.attended_at || ''])
             );
           }
         }, 'Export All CSV'),
@@ -1643,15 +1665,24 @@ async function showRsvpsModal(ev) {
           type: 'button',
           className: 'btn-primary btn-sm',
           onclick: () => {
-            const cpeRows = rows.filter((r) => r.isc2_id);
-            if (!cpeRows.length) {
-              toast('No attendees entered an ISC2 Member ID yet', true);
+            // Accept a positive decimal with the legacy optional CPE/CPEs label.
+            // Match the whole value so ranges, estimates and other units fail closed.
+            const match = String(ev.cpe_credits ?? '').trim().match(/^(\d+(?:\.\d+)?)(?:\s+CPEs?)?$/i);
+            const credits = match ? Number(match[1]) : NaN;
+            if (!Number.isFinite(credits) || credits <= 0) {
+              toast('Set explicit positive numeric CPE credits on this event before exporting (for example, 4 or 1.5 CPEs).', true);
               return;
             }
+            const cpeRows = rows.filter((r) => r.attended === 1 && /^\d+$/.test(String(r.isc2_id || '')));
+            if (!cpeRows.length) {
+              toast('No confirmed attendees with a valid numeric ISC2 Member ID to export.', true);
+              return;
+            }
+            if (!confirm(`Review CPE export: ${ev.title} (${ev.date})\n\n${cpeRows.length} attendee(s), ${rows.length - cpeRows.length} excluded (attendance unconfirmed or invalid/missing ISC2 ID).\n${credits} CPE credits per attendee.\n\n${cpeRows.map((r) => `${r.name} (ISC2 ID ${r.isc2_id})`).join('\n')}\n\nConfirm attendance and credits before downloading. Formula-like text is prefixed with an apostrophe for spreadsheet safety. Download CSV?`)) return;
             downloadCsv(
               `isc2-cpe-roster-${ev.date}.csv`,
               ['ISC2 Member ID', 'Full Name', 'Email', 'Event', 'Event Date', 'CPE Credits'],
-              cpeRows.map((r) => [r.isc2_id, r.name, r.email, ev.title, ev.date, ev.cpe_credits || '4'])
+              cpeRows.map((r) => [r.isc2_id, r.name, r.email, ev.title, ev.date, credits])
             );
           }
         }, 'Export ISC2 CPE Roster')
@@ -1665,12 +1696,43 @@ async function showRsvpsModal(ev) {
 
     const tbody = el('tbody');
     rows.forEach((r) => {
+      const attendanceLabel = el('span', { className: 'badge badge--muted' }, r.attended === 1 ? 'Attended' : 'Not confirmed');
+      const attendanceButton = el('button', {
+        type: 'button', className: 'btn-secondary btn-sm',
+        'aria-label': `${r.attended === 1 ? 'Undo attendance' : 'Mark attended'} for ${r.name}`,
+        onclick: async () => {
+          if (attendanceButton.disabled) return;
+          const attended = r.attended !== 1;
+          attendanceButton.disabled = true;
+          status.textContent = `Saving attendance for ${r.name}...`;
+          try {
+            const response = await fetch(`${API}/rsvps`, {
+              method: 'PUT', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ id: r.id, attended })
+            });
+            if (!response.ok) throw new Error('Save failed');
+            const saved = await response.json();
+            r.attended = attended ? 1 : 0;
+            r.attended_at = saved.attended_at || null;
+            attendanceLabel.textContent = attended ? 'Attended' : 'Not confirmed';
+            attendanceButton.replaceChildren(attended ? 'Undo attendance' : 'Mark attended');
+            attendanceButton.setAttribute('aria-label', `${attended ? 'Undo attendance' : 'Mark attended'} for ${r.name}`);
+            refreshCount();
+            status.textContent = `${r.name}: ${attended ? 'attendance confirmed' : 'attendance cleared'}.`;
+          } catch {
+            status.textContent = `Could not save attendance for ${r.name}. No change was made. Please try again.`;
+          } finally {
+            attendanceButton.disabled = false;
+          }
+        }
+      }, r.attended === 1 ? 'Undo attendance' : 'Mark attended');
       const tr = el('tr', null,
         el('td', null, el('strong', null, r.name)),
         el('td', null, r.email),
         el('td', null, r.is_member ? el('span', { className: 'badge badge--green' }, 'Member') : el('span', { className: 'badge badge--muted' }, 'Guest')),
         el('td', null, r.isc2_id || '-'),
         el('td', null, r.notes || '-'),
+        el('td', { className: 'rsvp-attendance' }, attendanceLabel, attendanceButton),
         el('td', null,
           el('button', {
             type: 'button',
@@ -1697,6 +1759,7 @@ async function showRsvpsModal(ev) {
             el('th', null, 'Type'),
             el('th', null, 'ISC2 ID'),
             el('th', null, 'Notes'),
+            el('th', null, 'Attendance'),
             el('th', null, '')
           )
         ),
@@ -1704,7 +1767,7 @@ async function showRsvpsModal(ev) {
       )
     );
 
-    wrap.replaceChildren(toolbar, table);
+    wrap.replaceChildren(toolbar, status, table);
   } catch {
     wrap.replaceChildren(el('p', { className: 'loading' }, 'Could not load RSVPs.'));
   }

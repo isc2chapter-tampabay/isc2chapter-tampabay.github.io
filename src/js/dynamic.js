@@ -133,14 +133,11 @@
     if (!overlay || !img) return;
 
     function close() {
-      overlay.hidden = true;
-      img.src = '';
+      window.SiteDialogs.close(overlay);
     }
+    overlay.addEventListener('site-dialog-close', () => { img.src = ''; });
     overlay.addEventListener('click', (e) => {
       if (e.target === overlay || e.target.closest('.lightbox-close')) close();
-    });
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && !overlay.hidden) close();
     });
     document.addEventListener('click', (e) => {
       const btn = e.target.closest('.js-open-lightbox');
@@ -149,7 +146,7 @@
       if (!src) return;
       img.src = src;
       img.alt = btn.dataset.alt || 'Event flyer';
-      overlay.hidden = false;
+      window.SiteDialogs.open(overlay, { trigger: btn });
     });
   }
 
@@ -340,16 +337,13 @@
     const submitBtn = document.getElementById('rsvp-submit-btn');
 
     function close() {
-      overlay.hidden = true;
+      window.SiteDialogs.close(overlay);
     }
 
     overlay.addEventListener('click', (e) => {
       if (e.target === overlay || e.target.closest('.site-modal-close') || e.target.closest('.site-modal-cancel')) {
         close();
       }
-    });
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && !overlay.hidden) close();
     });
 
     document.addEventListener('click', (e) => {
@@ -363,9 +357,8 @@
       form.hidden = false;
       const prevSuccess = overlay.querySelector('.subscribe-success');
       if (prevSuccess) prevSuccess.remove();
-      overlay.hidden = false;
       const nameInput = document.getElementById('rsvp-name');
-      if (nameInput) nameInput.focus();
+      window.SiteDialogs.open(overlay, { trigger: btn, initialFocus: nameInput });
     });
 
     form.addEventListener('submit', async (e) => {
@@ -408,6 +401,7 @@
             el('button', { type: 'button', className: 'btn btn--sm site-modal-cancel' }, 'Done')
           );
           form.parentElement.appendChild(panel);
+          window.SiteDialogs.focusSuccess(panel);
           form.reset();
         } else {
           feedback.textContent = data.error || 'Could not save RSVP. Please try again.';
@@ -464,6 +458,7 @@
               el('p', { className: 'subscribe-success-message' }, data.message || 'Submitted successfully!')
             );
             form.replaceChildren(panel);
+            window.SiteDialogs.focusSuccess(panel);
           } else {
             if (feedback) {
               feedback.textContent = data.error || 'Something went wrong. Please try again.';
@@ -677,7 +672,9 @@
         const featured = officialUpcoming[0];
         const cpeCredits = featured.cpe_credits || featured.cpeCredits;
         const parkingInfo = featured.parking_info || featured.parkingInfo;
-        const rsvpEnabled = featured.rsvp_enabled !== 0 && featured.rsvpEnabled !== false;
+        const registration = window.SiteEventPolicy.registration(featured);
+        const rsvpEnabled = registration.kind === 'rsvp';
+        const detailsUrl = window.SiteEventPolicy.safeUrl(featured.url);
         const startTime = featured.start_time || featured.startTime || '10:00 AM';
 
         const pills = el('div', { className: 'mag-poster-pills' },
@@ -812,6 +809,7 @@
         const calBtn = buildCalButton(featured, 'btn-outline-pill', 'Add to Calendar');
         calBtn.prepend(svgNode('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>'));
 
+        if (registration.note) contentCol.appendChild(el('p', { className: 'mag-logistics-note' }, registration.note));
         contentCol.appendChild(
           el('div', { className: 'mag-actions' },
             rsvpEnabled
@@ -822,12 +820,15 @@
                   'data-title': featured.title,
                   'data-meta': dateFormatLong(featured.date) + ' · ' + formatEventTime(featured) + ' · ' + featured.location
                 }, 'RSVP Now')
-              : null,
+              : registration.kind === 'external'
+                ? el('a', { href: registration.url, target: '_blank', rel: 'noopener', className: 'btn btn--pill' }, registration.label + ' ↗')
+                : null,
             el('p', { className: 'mag-join-line' },
               featured.members_only || featured.membersOnly ? 'Members only. Not a member yet? ' : 'Not a member yet? ',
               el('a', { href: '/membership/' }, 'Join for $20/yr →')
             ),
-            featured.url ? el('a', { href: featured.url, target: '_blank', rel: 'noopener', className: 'btn-outline-pill' }, 'Event Details ↗') : null,
+            detailsUrl && (registration.kind !== 'external' || detailsUrl !== registration.url)
+              ? el('a', { href: detailsUrl, target: '_blank', rel: 'noopener', className: 'btn-outline-pill' }, 'Event Details ↗') : null,
             calBtn,
             el('a', { href: '/events/', className: 'mag-text-cta' }, 'All Events →')
           )
@@ -1099,7 +1100,9 @@
 
     const cpeCredits = ev.cpe_credits || ev.cpeCredits;
     const parkingInfo = ev.parking_info || ev.parkingInfo;
-    const rsvpEnabled = ev.rsvp_enabled !== 0 && ev.rsvpEnabled !== false;
+    const registration = window.SiteEventPolicy.registration(ev);
+    const rsvpEnabled = registration.kind === 'rsvp';
+    const detailsUrl = window.SiteEventPolicy.safeUrl(ev.url);
 
     const meta = el('div', { className: 'event-meta' },
       ev.members_only || ev.membersOnly ? el('span', { className: 'event-meta-pill event-meta-members' }, 'Members only') : null,
@@ -1126,8 +1129,11 @@
             'data-title': ev.title,
             'data-meta': dateFormatLong(ev.date) + ' · ' + formatEventTime(ev) + ' · ' + ev.location
           }, 'RSVP Now')
-        : null,
-      ev.url ? el('a', { href: ev.url, target: '_blank', rel: 'noopener', className: isUpcoming ? 'event-meta-pill event-meta-cal' : 'event-meta-pill event-meta-link' }, isUpcoming ? 'Details ↗' : 'Details →') : null,
+        : isUpcoming && registration.kind === 'external'
+          ? el('a', { href: registration.url, target: '_blank', rel: 'noopener', className: 'event-meta-pill event-meta-link' }, registration.label + ' ↗')
+          : null,
+      detailsUrl && (!isUpcoming || registration.kind !== 'external' || detailsUrl !== registration.url)
+        ? el('a', { href: detailsUrl, target: '_blank', rel: 'noopener', className: isUpcoming ? 'event-meta-pill event-meta-cal' : 'event-meta-pill event-meta-link' }, isUpcoming ? 'Details ↗' : 'Details →') : null,
       isUpcoming ? buildCalButton(ev, 'event-meta-pill event-meta-cal', '+ Calendar') : null
     );
 
@@ -1138,6 +1144,7 @@
         el('h3', { className: 'event-title' }, ev.title),
         ev.description ? el('p', { className: 'event-description' }, ev.description) : null,
         meta,
+        isUpcoming && registration.note ? el('p', { className: 'event-parking-note' }, registration.note) : null,
         isUpcoming && parkingInfo ? el('p', { className: 'event-parking-note' }, parkingInfo) : null
       )
     );
