@@ -91,7 +91,7 @@ layout: base.njk
             <div class="mag-content-col">
               <div class="mag-kicker">
                 <span class="mag-live-dot" aria-hidden="true"></span>
-                Next Chapter Meeting · First-Timers &amp; Guests Welcome
+                Next Chapter Meeting · {% if featured.membersOnly %}Members Only{% else %}First-Timers &amp; Guests Welcome{% endif %}
               </div>
               <h1 class="mag-title">{{ featured.title }}</h1>
 
@@ -138,6 +138,7 @@ layout: base.njk
                               {% endif %}
                             </div>
                           {% endif %}
+                          {% if pres.speaker_role %}<div class="speaker-role">{{ pres.speaker_role }}</div>{% endif %}
                           <div class="mag-speaker-talk">{{ pres.title }}</div>
                         </div>
                       </div>

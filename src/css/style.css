@@ -3563,6 +3563,17 @@ button.event-meta-cal--dark:hover {
   font-size: .78rem;
   color: var(--mag-muted);
 }
+.speaker-role {
+  font-size: .78rem;
+  line-height: 1.35;
+  opacity: .8;
+}
+.speaker-role--inline { font-size: inherit; }
+.event-meta-pill.event-meta-members {
+  background: #FEF3C7;
+  color: #78350F;
+  font-weight: 700;
+}
 .event-cost-pill {
   display: inline-block;
   font-size: .72rem;

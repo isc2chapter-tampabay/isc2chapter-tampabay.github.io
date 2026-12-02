@@ -29,6 +29,8 @@ module.exports = async function () {
           isExternal: Boolean(e.is_external || e.isExternal),
           hostOrg: e.host_org || e.hostOrg || null,
           cost: e.cost || null,
+          membersOnly: Boolean(e.members_only || e.membersOnly),
+          food: e.food || null,
           registerUrl: e.register_url || e.registerUrl || null,
           presentations: Array.isArray(e.presentations) ? e.presentations : [],
           sponsors: Array.isArray(e.sponsors) ? e.sponsors : []

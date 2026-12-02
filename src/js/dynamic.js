@@ -733,7 +733,9 @@
         const contentCol = el('div', { className: 'mag-content-col' },
           el('div', { className: 'mag-kicker' },
             el('span', { className: 'mag-live-dot', 'aria-hidden': 'true' }),
-            'Next Chapter Meeting · First-Timers & Guests Welcome'
+            featured.members_only || featured.membersOnly
+              ? 'Next Chapter Meeting · Members Only'
+              : 'Next Chapter Meeting · First-Timers & Guests Welcome'
           ),
           el('h1', { className: 'mag-title' }, featured.title),
           el('div', { className: 'mag-meta-row' },
@@ -776,6 +778,7 @@
                         pres.linkedin ? el('a', { href: pres.linkedin, target: '_blank', rel: 'noopener' }, pres.speaker) : pres.speaker
                       )
                     : null,
+                  pres.speaker_role ? el('div', { className: 'speaker-role' }, pres.speaker_role) : null,
                   el('div', { className: 'mag-speaker-talk' }, pres.title)
                 )
               )
@@ -1077,6 +1080,7 @@
     const rsvpEnabled = ev.rsvp_enabled !== 0 && ev.rsvpEnabled !== false;
 
     const meta = el('div', { className: 'event-meta' },
+      ev.members_only || ev.membersOnly ? el('span', { className: 'event-meta-pill event-meta-members' }, 'Members only') : null,
       cpeCredits ? el('span', { className: 'event-meta-pill event-meta-cpe' }, cpeCredits) : null,
       el('span', { className: 'event-meta-pill' },
         svgNode('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>'),
@@ -1138,6 +1142,7 @@
                       pres.linkedin ? el('a', { href: pres.linkedin, target: '_blank', rel: 'noopener' }, pres.speaker) : pres.speaker
                     )
                   : null,
+                pres.speaker_role ? el('div', { className: 'speaker-role' }, pres.speaker_role) : null,
                 el('div', { className: 'event-extra-talk' }, pres.title)
               )
             )
@@ -1430,7 +1435,8 @@
             metaP.appendChild(
               el('span', { className: 'resource-speaker' },
                 svgNode('<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>'),
-                pres.linkedin ? el('a', { href: pres.linkedin, target: '_blank', rel: 'noopener' }, pres.speaker) : pres.speaker
+                pres.linkedin ? el('a', { href: pres.linkedin, target: '_blank', rel: 'noopener' }, pres.speaker) : pres.speaker,
+                pres.speaker_role ? el('span', { className: 'speaker-role speaker-role--inline' }, ', ' + pres.speaker_role) : null
               )
             );
           }
