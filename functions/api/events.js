@@ -1,3 +1,5 @@
+import { postEventToDiscord } from "../_lib/discord.js";
+
 function generateId() {
   const bytes = new Uint8Array(8);
   crypto.getRandomValues(bytes);
@@ -157,6 +159,14 @@ async function syncEventPresentations(DB, eventId, eventTitle, eventDate, items)
   }
 }
 
+// Posts to Discord only when the admin ticked "Post to Discord" on this save.
+// The saved row decides visibility, so a hidden event is never announced.
+async function withDiscord(context, body, event) {
+  if (!body.postToDiscord || !event) return event;
+  const origin = new URL(context.request.url).origin;
+  return { ...event, discord: await postEventToDiscord(context.env, event, origin) };
+}
+
 export async function onRequestGet(context) {
   const { DB } = context.env;
   // ?all=1 (admin-only, enforced in _middleware.js) includes hidden events
@@ -293,7 +303,7 @@ export async function onRequestPost(context) {
   }
 
   const event = await fetchEnrichedEvent(DB, id);
-  return Response.json(event, { status: 201 });
+  return Response.json(await withDiscord(context, body, event), { status: 201 });
 }
 
 export async function onRequestPut(context) {
@@ -353,7 +363,7 @@ export async function onRequestPut(context) {
   }
 
   const event = await fetchEnrichedEvent(DB, body.id);
-  return Response.json(event);
+  return Response.json(await withDiscord(context, body, event));
 }
 
 // Bulk update: { ids: [...], changes: { hidden: true, cost: "Free", ... } }

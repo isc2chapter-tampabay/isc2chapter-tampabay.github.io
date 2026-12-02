@@ -501,6 +501,8 @@ function showEventForm(id) {
   const rsvpEnabledCb = el('input', { type: 'checkbox', checked: ev ? ev.rsvp_enabled !== 0 : true });
   const hiddenCb = el('input', { type: 'checkbox', checked: Boolean(ev?.hidden) });
   const autoPostUpdateCb = el('input', { type: 'checkbox', checked: !ev });
+  // On for new events, off for edits so fixing a typo does not re-announce
+  const postToDiscordCb = el('input', { type: 'checkbox', checked: !ev });
   const isExternalCb = el('input', { type: 'checkbox', checked: Boolean(ev?.is_external) });
   const hostOrgInput = el('input', { name: 'hostOrg', value: ev?.host_org || '', placeholder: 'e.g. OWASP Tampa, DC813, WiCyS Tampa Bay' });
   const costInput = el('input', { name: 'cost', value: ev?.cost || '', placeholder: 'e.g. Free, $50, Varies, Unknown', list: 'event-cost-options' });
@@ -537,6 +539,8 @@ function showEventForm(id) {
     [startTimeInput, endTimeInput, locationInput].forEach((input) => { input.required = !hiddenCb.checked; });
     if (hiddenCb.checked) autoPostUpdateCb.checked = false;
     autoPostUpdateCb.disabled = hiddenCb.checked;
+    if (hiddenCb.checked) postToDiscordCb.checked = false;
+    postToDiscordCb.disabled = hiddenCb.checked;
   };
   hiddenCb.addEventListener('change', syncHiddenState);
   syncHiddenState();
@@ -820,6 +824,10 @@ function showEventForm(id) {
       !ev ? el('div', { className: 'form-group' },
         el('label', { className: 'form-checkbox' }, autoPostUpdateCb, 'Also post announcement to News & Updates (editable anytime in the Updates tab)')
       ) : null,
+      el('div', { className: 'form-group' },
+        el('label', { className: 'form-checkbox' }, postToDiscordCb, ev ? 'Post this event to the chapter Discord when saved' : 'Post this event to the chapter Discord'),
+        el('div', { className: 'form-hint' }, 'Sends a summary (date, time, location, cost, speakers, and links) to the Discord announcements channel. Not available while the event is hidden.')
+      ),
       formGroup('Event Flyer / Image (optional)', flyerUpload, 'Displays as a preview thumbnail with click-to-zoom on the event card.')
     ),
 
@@ -894,6 +902,7 @@ function showEventForm(id) {
       rsvpEnabled: rsvpEnabledCb.checked,
       hidden: hiddenCb.checked,
       autoPostUpdate: !id && autoPostUpdateCb.checked,
+      postToDiscord: postToDiscordCb.checked && !hiddenCb.checked,
       isExternal: isExternalCb.checked,
       hostOrg: isExternalCb.checked ? (hostOrgInput.value.trim() || null) : null,
       cost: isExternalCb.checked ? (costInput.value.trim() || null) : null,
@@ -911,8 +920,16 @@ function showEventForm(id) {
         body: JSON.stringify(body)
       });
       if (!res.ok) throw new Error('Save failed');
+      const saved = await res.json().catch(() => ({}));
       closeModal();
-      toast(id ? 'Event updated' : (autoPostUpdateCb.checked ? 'Event created & posted to News & Updates' : 'Event created'));
+      const discordNote = {
+        posted: ' and posted to Discord',
+        not_configured: ', but Discord is not set up (DISCORD_WEBHOOK_URL)',
+        failed: ', but the Discord post failed',
+        hidden: ', not posted to Discord because it is hidden'
+      }[saved.discord] || '';
+      const base = id ? 'Event updated' : (autoPostUpdateCb.checked ? 'Event created & posted to News & Updates' : 'Event created');
+      toast(base + discordNote, saved.discord === 'failed' || saved.discord === 'not_configured');
       await Promise.allSettled([loadEvents(), loadPresentations(), loadSponsors(), loadUpdates()]);
     } catch {
       toast('Error saving event', true);
