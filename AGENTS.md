@@ -29,7 +29,9 @@ Eleventy v3 (Nunjucks, plain CSS) builds static pages. Cloudflare Pages Function
 ## Database changes
 
 - Add a numbered file in `migrations/` and make the same change in `schema.sql`.
-- Migrations are not applied automatically. Apply to remote D1 before deploying code that depends on it: `npx wrangler d1 execute isc2-tampa-db --remote --file=migrations/<file>.sql`. This changes the live database, so get approval first.
+- Migrations are not applied automatically. Apply them to remote D1 before deploying code that depends on them: `npx wrangler d1 migrations apply isc2-tampa-db --remote`. This changes the live database, so get approval first.
+- Do not apply a migration with `d1 execute`. It skips the `d1_migrations` history table, so `migrations apply` later re-runs that migration and fails.
+- Data loads (such as a batch of events) go in `seeds/`, which is gitignored because this repo is public. Load them with `npx wrangler d1 execute isc2-tampa-db --remote --file=seeds/<file>.sql`, and mark draft rows `hidden = 1`.
 
 ## Deployment
 
@@ -42,7 +44,7 @@ Pushing to `main` deploys to production through `.github/workflows/deploy.yml` (
 - Event `type` is `chapter`, `community`, or `holiday`. `start_time`, `end_time`, and `location` are required (the API stores `TBA` if blank).
 - New pages are `src/{page}/index.njk` with `title`, `description`, and `layout` front matter. Use `base.njk`.
 - Styles use the custom properties in `src/css/style.css` and must work in light and dark themes (`data-theme`).
-- After changing site CSS or JS, bump the `?v=` value in `src/_includes/base.njk`.
+- After changing site CSS or JS, bump the `?v=` value in `src/_includes/base.njk`. After changing `src/admin/admin.js` or `admin.css`, bump the `?v=` value in `src/admin/index.html`.
 - Images go in `src/images/`. Leadership photos are named `firstname-lastname.jpg`.
 
 ## Site decisions

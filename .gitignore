@@ -6,3 +6,6 @@ Thumbs.db
 .claude/
 node_modules/
 _site/
+
+# One-off D1 data loads, which may include hidden draft events (this repo is public)
+seeds/

@@ -57,6 +57,8 @@ Admin login is skipped on localhost only, when `CF_ACCESS_TEAM_DOMAIN` is not se
 | Page copy | `src/{page}/index.njk` |
 | Styles | `src/css/style.css` |
 
+In `/admin`, mark an event **Hidden** to keep a draft or stub off the public site. Hidden events need only a title and date. Use the checkboxes to hide, show, or edit several events at once.
+
 Files in `src/_fallbacks/` are used only when `API_URL` is unset or the API is unavailable at build time. Editing them does not change live content.
 
 ## Admin access
@@ -86,7 +88,7 @@ Pushing to `main` runs `.github/workflows/deploy.yml`, which builds the site and
 Database changes are not applied automatically. The full schema is in `schema.sql`, with incremental changes in `migrations/`. Update both when the schema changes, and apply the migration before deploying code that depends on it:
 
 ```sh
-npx wrangler d1 execute isc2-tampa-db --remote --file=migrations/<file>.sql
+npx wrangler d1 migrations apply isc2-tampa-db --remote
 ```
 
 ## Contributing
