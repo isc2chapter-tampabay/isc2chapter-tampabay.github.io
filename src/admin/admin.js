@@ -59,7 +59,11 @@ function toast(msg, isError = false) {
   setTimeout(() => { elNode.className = 'toast'; }, 3200);
 }
 
+// Optional check run before a modal closes; return false to keep it open
+let modalGuard = null;
+
 function openModal(title, contentEl, wide = false) {
+  modalGuard = null;
   document.getElementById('modal-title').textContent = title;
   const box = document.getElementById('modal-box');
   box.className = wide ? 'modal modal--wide' : 'modal';
@@ -70,7 +74,103 @@ function openModal(title, contentEl, wide = false) {
 
 function closeModal(e) {
   if (e && e.target !== e.currentTarget) return;
+  if (modalGuard && !modalGuard()) return;
+  modalGuard = null;
   document.getElementById('modal-overlay').classList.remove('open');
+}
+
+// Close after a successful save, skipping the unsaved-changes prompt
+function forceCloseModal() {
+  modalGuard = null;
+  closeModal();
+}
+
+// Turns "10am", "10:30 pm", "14:00", "noon" or "tba" into "10:00 AM" style.
+// Returns '' for blank and null when the value cannot be read as a time.
+function normalizeTime(raw) {
+  const v = String(raw || '').trim();
+  if (!v) return '';
+  if (/^tba$/i.test(v)) return 'TBA';
+  if (/^noon$/i.test(v)) return '12:00 PM';
+  if (/^midnight$/i.test(v)) return '12:00 AM';
+  const m = v.match(/^(\d{1,2})(?::?(\d{2}))?\s*([ap])\.?\s*m?\.?$/i) || v.match(/^(\d{1,2}):(\d{2})$/);
+  if (!m) return null;
+  let h = Number(m[1]);
+  const min = m[2] || '00';
+  if (Number(min) > 59) return null;
+  let mer = m[3] ? `${m[3].toUpperCase()}M` : null;
+  if (!mer) {
+    if (h > 23) return null;
+    mer = h >= 12 ? 'PM' : 'AM';
+    h = h % 12 || 12;
+  } else if (h < 1 || h > 12) {
+    return null;
+  }
+  return `${h}:${min} ${mer}`;
+}
+
+function timeToMinutes(t) {
+  const m = String(t || '').match(/^(\d{1,2}):(\d{2}) (AM|PM)$/);
+  if (!m) return null;
+  return ((Number(m[1]) % 12) + (m[3] === 'PM' ? 12 : 0)) * 60 + Number(m[2]);
+}
+
+// Tidies a time field when the user leaves it, and flags values that are not times
+function attachTimeNormalizer(input) {
+  input.addEventListener('input', () => input.setCustomValidity(''));
+  input.addEventListener('blur', () => {
+    const t = normalizeTime(input.value);
+    if (t === null) {
+      input.setCustomValidity('Use a time like 10:00 AM, or TBA');
+      input.reportValidity();
+    } else {
+      input.setCustomValidity('');
+      if (t) input.value = t;
+    }
+  });
+}
+
+// One choice sets both the event type and whether another group hosts it
+const EVENT_KINDS = {
+  chapter: { type: 'chapter', isExternal: false, label: 'Chapter meeting' },
+  holiday: { type: 'holiday', isExternal: false, label: 'Holiday meeting or party' },
+  conference: { type: 'community', isExternal: false, label: 'Chapter-hosted conference (BSides Tampa)' },
+  external: { type: 'community', isExternal: true, label: 'Community event hosted by another group' }
+};
+
+function eventKindOf(ev) {
+  if (!ev) return 'chapter';
+  if (ev.is_external) return 'external';
+  if (ev.type === 'community') return 'conference';
+  return ev.type === 'holiday' ? 'holiday' : 'chapter';
+}
+
+const DEFAULT_FOOD = 'Breakfast and lunch included';
+
+// New chapter events start from the most recent chapter meeting's logistics
+function chapterDefaults() {
+  const last = events
+    .filter((e) => !e.is_external && e.type !== 'community' && e.date)
+    .sort((a, b) => b.date.localeCompare(a.date))[0];
+  const pick = (v, fallback) => (v && v !== 'TBA' ? v : fallback);
+  return {
+    start_time: pick(normalizeTime(last?.start_time), '10:00 AM'),
+    end_time: pick(normalizeTime(last?.end_time), '2:00 PM'),
+    location: pick(last?.location, 'Stetson Tampa Law Center, 1700 N Tampa St, Tampa, FL 33602'),
+    cpe_credits: pick(last?.cpe_credits, '4 CPEs'),
+    food: pick(last?.food, DEFAULT_FOOD),
+    parking_info: pick(last?.parking_info, '')
+  };
+}
+
+function kindDefaults(kind) {
+  if (kind === 'chapter' || kind === 'holiday') return chapterDefaults();
+  return { start_time: '', end_time: '', location: '', cpe_credits: '', food: '', parking_info: '' };
+}
+
+async function responseError(res, fallback) {
+  const data = await res.json().catch(() => ({}));
+  return new Error(data.error || `${fallback} (error ${res.status})`);
 }
 
 function el(tag, attrs, ...children) {
@@ -327,28 +427,27 @@ function showBulkEditForm() {
   const asBool = (v) => v === 'true';
   const asOptional = (v) => v.trim() || null;
   const asText = (v) => v.trim();
+  const asTime = (v) => normalizeTime(v) || v.trim();
 
   const fields = [
     { key: 'hidden', label: 'Visibility', input: yesNo('Hidden', 'Visible on site'), read: asBool },
     {
-      key: 'type',
-      label: 'Event type',
-      input: el('select', null,
-        el('option', { value: 'chapter' }, 'Chapter Meeting'),
-        el('option', { value: 'holiday' }, 'Holiday Meeting'),
-        el('option', { value: 'community' }, 'Community / Sister Group Event')
-      ),
-      read: asText
+      key: 'kind',
+      label: 'Kind of event',
+      input: el('select', null, ...Object.entries(EVENT_KINDS).map(([k, v]) => el('option', { value: k }, v.label))),
+      read: (v) => ({ type: EVENT_KINDS[v].type, is_external: EVENT_KINDS[v].isExternal }),
+      spread: true
     },
-    { key: 'is_external', label: 'External event', input: yesNo('Yes, hosted by another group', 'No, hosted by the chapter'), read: asBool },
     { key: 'show_on_home', label: 'Community event on home page', input: yesNo('Show on home page', 'Community Calendar only'), read: asBool },
     { key: 'host_org', label: 'Hosting organization', input: text('Leave blank to clear'), read: asOptional },
     { key: 'cost', label: 'Cost', input: text('e.g. Free, $50. Leave blank to clear'), read: asOptional },
     { key: 'location', label: 'Location', input: text('Required'), read: asText },
-    { key: 'start_time', label: 'Start time', input: text('10:00 AM or TBA'), read: asText },
-    { key: 'end_time', label: 'End time', input: text('2:00 PM or TBA'), read: asText },
+    { key: 'start_time', label: 'Start time', input: text('10:00 AM or TBA'), read: asTime },
+    { key: 'end_time', label: 'End time', input: text('2:00 PM or TBA'), read: asTime },
     { key: 'cpe_credits', label: 'CPE credits', input: text('e.g. 4 CPEs. Leave blank to clear'), read: asOptional },
     { key: 'parking_info', label: 'Venue and parking tip', input: text('Leave blank to clear'), read: asOptional },
+    { key: 'food', label: 'Food', input: text('e.g. Breakfast and lunch included. Leave blank to clear'), read: asOptional },
+    { key: 'members_only', label: 'Members only', input: yesNo('Members only', 'Open to members and guests'), read: asBool },
     { key: 'rsvp_enabled', label: 'Built-in RSVP form', input: yesNo('On', 'Off'), read: asBool }
   ];
 
@@ -376,7 +475,10 @@ function showBulkEditForm() {
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const changes = {};
-    fields.filter((f) => f.apply.checked).forEach((f) => { changes[f.key] = f.read(f.input.value); });
+    fields.filter((f) => f.apply.checked).forEach((f) => {
+      if (f.spread) Object.assign(changes, f.read(f.input.value));
+      else changes[f.key] = f.read(f.input.value);
+    });
     if (!Object.keys(changes).length) {
       toast('Check at least one field to change', true);
       return;
@@ -425,13 +527,13 @@ function renderEvents() {
     const pills = [
       ev.hidden ? el('span', { className: 'badge badge--red' }, 'Hidden') : null,
       ev.is_external
-        ? el('span', { className: 'badge badge--amber' }, ev.host_org ? `Sister Group · ${ev.host_org}` : 'External Community Event')
-        : el('span', { className: isUpcoming ? 'badge badge--green' : 'badge badge--muted' }, ev.type),
+        ? el('span', { className: 'badge badge--amber' }, ev.host_org ? `Community event · Hosted by ${ev.host_org}` : 'Community event')
+        : el('span', { className: isUpcoming ? 'badge badge--green' : 'badge badge--muted' }, EVENT_KINDS[eventKindOf(ev)].label),
       ev.is_external && ev.show_on_home ? el('span', { className: 'badge badge--green' }, 'On home page') : null,
       ev.cpe_credits ? el('span', { className: 'badge badge--green' }, ev.cpe_credits) : null,
       !ev.is_external ? el('span', { className: 'badge badge--navy' }, `${rsvpCount} ${rsvpCount === 1 ? 'RSVP' : 'RSVPs'}`) : null,
-      el('span', { className: 'badge badge--navy' }, `${presCount} ${presCount === 1 ? 'Speaker/Talk' : 'Speakers/Talks'}`),
-      el('span', { className: 'badge badge--navy' }, `${sponCount} ${sponCount === 1 ? 'Sponsor' : 'Sponsors'}`)
+      !ev.is_external ? el('span', { className: 'badge badge--navy' }, `${presCount} ${presCount === 1 ? 'Speaker/Talk' : 'Speakers/Talks'}`) : null,
+      !ev.is_external ? el('span', { className: 'badge badge--navy' }, `${sponCount} ${sponCount === 1 ? 'Sponsor' : 'Sponsors'}`) : null
     ].filter(Boolean);
     if (slidesCount > 0) {
       pills.push(el('span', { className: 'badge badge--green' }, `${slidesCount} with Slides/Video`));
@@ -466,7 +568,8 @@ function renderEvents() {
         el('div', { className: 'item-card-pills' }, ...pills)
       ),
       el('div', { className: 'item-card-actions' },
-        el('button', { className: 'btn-secondary btn-sm', onclick: () => showRsvpsModal(ev) }, `RSVPs (${rsvpCount})`),
+        !ev.is_external ? el('button', { className: 'btn-secondary btn-sm', onclick: () => showRsvpsModal(ev) }, `RSVPs (${rsvpCount})`) : null,
+        el('button', { className: 'btn-secondary btn-sm', title: 'Start a new draft with this event\'s details', onclick: () => showEventForm(null, { copyFrom: ev }) }, 'Duplicate'),
         el('button', { className: 'btn-secondary btn-sm', onclick: () => showCopyPostModal(ev) }, 'Copy Post'),
         el('button', { className: 'btn-secondary btn-sm', onclick: () => setEventsHidden([ev.id], !ev.hidden) }, ev.hidden ? 'Show' : 'Hide'),
         el('button', { className: 'btn-secondary', onclick: () => showEventForm(ev.id) }, 'Manage'),
@@ -485,77 +588,144 @@ function renderEvents() {
   }
 }
 
-function showEventForm(id) {
+function showEventForm(id, opts = {}) {
   const ev = id ? events.find((x) => x.id === id) : null;
-  const formTitle = ev ? `Manage Event: ${ev.title}` : 'Add Event';
+  // A duplicate starts from another event's details but is saved as a new draft
+  const copy = !ev && opts.copyFrom ? opts.copyFrom : null;
+  const src = ev || copy;
+  const formTitle = ev ? `Manage Event: ${ev.title}` : copy ? `Duplicate Event: ${copy.title}` : 'Add Event';
+  const initialKind = eventKindOf(src);
+  const initialDefaults = src ? null : kindDefaults(initialKind);
+  const val = (key) => (src ? (src[key] || '') : (initialDefaults[key] || ''));
+
+  // ── Kind of event (sets type and whether another group hosts it) ──
+  const kindSelect = el('select', { name: 'kind', required: true },
+    ...Object.entries(EVENT_KINDS).map(([k, v]) => el('option', { value: k, selected: k === initialKind }, v.label))
+  );
 
   // ── Basic Event Fields ──
-  const titleInput = el('input', { name: 'title', required: true, value: ev?.title || '', placeholder: 'e.g. ISC2 Tampa Bay Holiday Meeting' });
+  const titleInput = el('input', { name: 'title', required: true, value: src?.title || '', placeholder: 'e.g. Quarterly ISC2 Chapter Meeting (Q1)' });
   const dateInput = el('input', { name: 'date', type: 'date', required: true, value: ev?.date || '' });
   const endDateInput = el('input', { name: 'endDate', type: 'date', value: ev?.end_date || '' });
-  const startTimeInput = el('input', { name: 'startTime', required: true, value: ev?.start_time || '10:00 AM', placeholder: '10:00 AM' });
-  const endTimeInput = el('input', { name: 'endTime', required: true, value: ev?.end_time || '2:00 PM', placeholder: '2:00 PM' });
-  const locationInput = el('input', { name: 'location', required: true, value: ev?.location || 'Stetson Tampa Law Center, 1700 N Tampa St, Tampa, FL 33602' });
-  const descInput = el('textarea', { name: 'description', placeholder: 'Event summary, networking details, food/gifts, open to guests, etc.' }, ev?.description || '');
-  const urlInput = el('input', { name: 'url', type: 'url', value: ev?.url || '', placeholder: 'https://...' });
-  const cpeInput = el('input', { name: 'cpeCredits', value: ev ? (ev.cpe_credits || '') : '4 CPEs', placeholder: 'e.g. 4 CPEs or 8 CPEs' });
-  const DEFAULT_FOOD = 'Breakfast and lunch included';
-  const foodInput = el('input', { name: 'food', value: ev ? (ev.food || '') : DEFAULT_FOOD, placeholder: 'e.g. Breakfast and lunch included' });
-  const membersOnlyCb = el('input', { type: 'checkbox', checked: Boolean(ev?.members_only) });
-  const parkingInput = el('input', { name: 'parkingInfo', value: ev?.parking_info || '', placeholder: 'e.g. Free parking at Stetson Law Center; doors open at 9:30 AM' });
-  const rsvpEnabledCb = el('input', { type: 'checkbox', checked: ev ? ev.rsvp_enabled !== 0 : true });
-  const hiddenCb = el('input', { type: 'checkbox', checked: Boolean(ev?.hidden) });
-  const autoPostUpdateCb = el('input', { type: 'checkbox', checked: !ev });
+  const startTimeInput = el('input', { name: 'startTime', required: true, value: normalizeTime(val('start_time')) ?? val('start_time'), placeholder: '10:00 AM' });
+  const endTimeInput = el('input', { name: 'endTime', required: true, value: normalizeTime(val('end_time')) ?? val('end_time'), placeholder: '2:00 PM' });
+  attachTimeNormalizer(startTimeInput);
+  attachTimeNormalizer(endTimeInput);
+  const syncEndDateMin = () => { endDateInput.min = dateInput.value || ''; };
+  dateInput.addEventListener('change', syncEndDateMin);
+  syncEndDateMin();
+  const locationInput = el('input', { name: 'location', required: true, value: val('location'), placeholder: 'Venue name and street address' });
+  const descInput = el('textarea', { name: 'description', placeholder: 'A sentence or two about the event. The first sentence is used in the Discord post.' }, src?.description || '');
+  const urlInput = el('input', { name: 'url', type: 'url', value: src?.url || '', placeholder: 'https://...' });
+  const cpeInput = el('input', { name: 'cpeCredits', value: val('cpe_credits'), placeholder: 'e.g. 4 CPEs' });
+  const foodInput = el('input', { name: 'food', value: val('food'), placeholder: 'e.g. Breakfast and lunch included' });
+  const membersOnlyCb = el('input', { type: 'checkbox', checked: Boolean(src?.members_only) });
+  const parkingInput = el('input', { name: 'parkingInfo', value: val('parking_info'), placeholder: 'e.g. Free parking in the Stetson garage; doors open at 9:30 AM' });
+  const rsvpEnabledCb = el('input', { type: 'checkbox', checked: src ? src.rsvp_enabled !== 0 : initialKind !== 'external' });
+  // Duplicates start as drafts so they are not published before the date is set
+  const hiddenCb = el('input', { type: 'checkbox', checked: copy ? true : Boolean(ev?.hidden) });
+  const wasHidden = Boolean(ev?.hidden);
+  // News & Updates is offered for new events and when a draft is first published
+  const offerNews = !ev || wasHidden;
+  const autoPostUpdateCb = el('input', { type: 'checkbox', checked: !ev && !copy });
   // On for new events, off for edits so fixing a typo does not re-announce
-  const postToDiscordCb = el('input', { type: 'checkbox', checked: !ev });
-  const isExternalCb = el('input', { type: 'checkbox', checked: Boolean(ev?.is_external) });
-  const showOnHomeCb = el('input', { type: 'checkbox', checked: Boolean(ev?.show_on_home) });
-  const hostOrgInput = el('input', { name: 'hostOrg', value: ev?.host_org || '', placeholder: 'e.g. OWASP Tampa, DC813, WiCyS Tampa Bay' });
-  const costInput = el('input', { name: 'cost', value: ev?.cost || '', placeholder: 'e.g. Free, $50, Varies, Unknown', list: 'event-cost-options' });
-  const registerUrlInput = el('input', { name: 'registerUrl', type: 'url', value: ev?.register_url || '', placeholder: 'https://... (defaults to the External Event URL)' });
-  const typeSelect = el('select', { name: 'type', required: true },
-    el('option', { value: 'chapter', selected: ev?.type === 'chapter' || !ev }, 'Chapter Meeting'),
-    el('option', { value: 'holiday', selected: ev?.type === 'holiday' }, 'Holiday Meeting'),
-    el('option', { value: 'community', selected: ev?.type === 'community' }, 'Community / Sister Group Event')
-  );
-  const hostOrgGroup = formGroup('Hosting Organization (for external / sister group events)', hostOrgInput, 'Shown clearly as "Hosted by <Organization>" so visitors know it is not an official ISC2 Tampa Bay event.');
-  const externalFields = el('div', null,
-    hostOrgGroup,
+  const postToDiscordCb = el('input', { type: 'checkbox', checked: !ev && !copy });
+  const showOnHomeCb = el('input', { type: 'checkbox', checked: Boolean(src?.show_on_home) });
+  const hostOrgInput = el('input', { name: 'hostOrg', value: src?.host_org || '', placeholder: 'e.g. OWASP Tampa, DC813, WiCyS Tampa Bay' });
+  const costInput = el('input', { name: 'cost', value: src?.cost || '', placeholder: 'e.g. Free, $50, Varies, Unknown', list: 'event-cost-options' });
+  const registerUrlInput = el('input', { name: 'registerUrl', type: 'url', value: src?.register_url || '', placeholder: 'Only if registration is on a different page' });
+
+  const urlLabel = el('label', null, '');
+  const urlHint = el('div', { className: 'form-hint' }, '');
+  const urlGroup = el('div', { className: 'form-group' }, urlLabel, urlInput, urlHint);
+
+  const externalFields = el('div', { className: 'kind-block' },
+    formGroup('Hosting organization *', hostOrgInput, 'Shown as "Hosted by <Organization>" so visitors know it is not an ISC2 Tampa Bay event.'),
     el('datalist', { id: 'event-cost-options' },
       ...['Free', 'Varies', 'Unknown'].map((v) => el('option', { value: v }))
     ),
     formRow(
-      formGroup('Cost', costInput, '"Free" shows a green badge, "Varies" a blue badge, and a price an amber badge. Blank or "Unknown" shows "Cost unknown: check with host". You can add detail, e.g. "Varies by ticket type".'),
-      formGroup('Registration URL (optional)', registerUrlInput, 'Used by the "Register with External Host" button.')
+      formGroup('Cost', costInput, '"Free" shows a green badge, "Varies" a blue one, and a price an amber one. Blank or "Unknown" shows "Cost unknown: check with host".'),
+      formGroup('Separate registration link (optional)', registerUrlInput, 'The "Register with External Host" button uses this, or the event page link if blank.')
     ),
     el('div', { className: 'form-group' },
       el('label', { className: 'form-checkbox' }, showOnHomeCb, 'Also feature on the home page'),
       el('div', { className: 'form-hint' }, 'Community events always appear on the Community Calendar. Tick this to also list it on the home page.')
     )
   );
-  externalFields.style.display = isExternalCb.checked ? '' : 'none';
 
-  isExternalCb.addEventListener('change', () => {
-    const ext = isExternalCb.checked;
-    externalFields.style.display = ext ? '' : 'none';
-    if (ext) {
-      typeSelect.value = 'community';
-      rsvpEnabledCb.checked = false;
-      if (cpeInput.value === '4 CPEs') cpeInput.value = '';
-      if (foodInput.value === DEFAULT_FOOD) foodInput.value = '';
-    }
-  });
-  // Stubs only need a title and date; blank times and location are saved as TBA
-  const syncHiddenState = () => {
-    [startTimeInput, endTimeInput, locationInput].forEach((input) => { input.required = !hiddenCb.checked; });
-    if (hiddenCb.checked) autoPostUpdateCb.checked = false;
-    autoPostUpdateCb.disabled = hiddenCb.checked;
-    if (hiddenCb.checked) postToDiscordCb.checked = false;
-    postToDiscordCb.disabled = hiddenCb.checked;
+  const chapterFields = el('div', { className: 'kind-block' },
+    formRow(
+      formGroup('CPE credits (optional)', cpeInput, 'e.g. 4 CPEs'),
+      formGroup('Food (optional)', foodInput, 'Leave blank if no food is provided.')
+    ),
+    formGroup('Venue and parking tip (optional)', parkingInput, 'Helps first-time attendees know where to park and when doors open.'),
+    el('div', { className: 'form-group' },
+      el('label', { className: 'form-checkbox' }, membersOnlyCb, 'Members only (not open to guests)'),
+      el('div', { className: 'form-hint' }, 'Otherwise the event is shown as free and open to members and guests.')
+    ),
+    el('div', { className: 'form-group' },
+      el('label', { className: 'form-checkbox' }, rsvpEnabledCb, 'Built-in RSVP form (headcount and optional ISC2 ID for CPE reporting)')
+    )
+  );
+
+  // Speakers and sponsors only apply to events the chapter runs
+  const chapterOnlySections = [];
+
+  const defaultInputs = {
+    start_time: startTimeInput,
+    end_time: endTimeInput,
+    location: locationInput,
+    cpe_credits: cpeInput,
+    food: foodInput,
+    parking_info: parkingInput
   };
-  hiddenCb.addEventListener('change', syncHiddenState);
-  syncHiddenState();
-  const flyerUpload = buildImageUploadField(ev?.image || '', 'events', true);
+  let currentKind = initialKind;
+
+  function syncKind(applyDefaults) {
+    const kind = kindSelect.value;
+    const ext = EVENT_KINDS[kind].isExternal;
+    externalFields.hidden = !ext;
+    chapterFields.hidden = ext;
+    hostOrgInput.required = ext;
+    chapterOnlySections.forEach((sec) => { sec.hidden = ext; });
+    urlLabel.textContent = ext ? 'Event page link *' : 'More info link (optional)';
+    urlInput.required = ext;
+    urlHint.textContent = ext
+      ? 'The host\'s page for this event (Meetup, Eventbrite, their website).'
+      : 'Optional outside page, such as a LinkedIn event or the BSides Tampa site.';
+
+    if (applyDefaults && kind !== currentKind) {
+      // Swap in the new kind's defaults only where a field still holds the old default or is blank
+      const before = kindDefaults(currentKind);
+      const after = kindDefaults(kind);
+      for (const [key, input] of Object.entries(defaultInputs)) {
+        if (!input.value.trim() || input.value === before[key]) input.value = after[key];
+      }
+      rsvpEnabledCb.checked = !ext;
+    }
+    currentKind = kind;
+  }
+  kindSelect.addEventListener('change', () => syncKind(true));
+
+  // Drafts only need a title and date; blank times and location are saved as TBA
+  function syncHiddenState(userChanged) {
+    const draft = hiddenCb.checked;
+    [startTimeInput, endTimeInput, locationInput].forEach((input) => { input.required = !draft; });
+    autoPostUpdateCb.disabled = draft;
+    postToDiscordCb.disabled = draft;
+    if (draft) {
+      autoPostUpdateCb.checked = false;
+      postToDiscordCb.checked = false;
+    } else if (userChanged && (wasHidden || !ev)) {
+      // Publishing a draft is the moment to announce it
+      autoPostUpdateCb.checked = true;
+      postToDiscordCb.checked = true;
+    }
+  }
+  hiddenCb.addEventListener('change', () => syncHiddenState(true));
+  syncHiddenState(false);
+  const flyerUpload = buildImageUploadField(src?.image || '', 'events', true);
 
   // ── Inline Speakers & Resources Editor ──
   const speakerDrafts = (ev?.presentations || []).map((p) => ({
@@ -652,6 +822,8 @@ function showEventForm(id) {
               className: 'btn-danger btn-sm',
               onclick: () => {
                 syncDraftWidgets();
+                const d = speakerDrafts[idx];
+                if ((d.title || d.speaker || d.slides) && !confirm(`Remove "${d.title || d.speaker || 'this speaker'}" from the event?`)) return;
                 speakerDrafts.splice(idx, 1);
                 renderSpeakerEditors();
               }
@@ -693,7 +865,7 @@ function showEventForm(id) {
   renderSpeakerEditors();
 
   // ── Inline Sponsor Picker + Quick Add ──
-  const selectedSponsorIds = new Set((ev?.sponsors || []).map((s) => s.id));
+  const selectedSponsorIds = new Set((src?.sponsors || []).map((s) => s.id));
   const sponsorPickerEl = el('div', { className: 'sponsor-picker-grid' });
   const quickSponsorHolder = el('div');
 
@@ -801,86 +973,77 @@ function showEventForm(id) {
   // ── Assemble Unified Form ──
   const submitBtn = el('button', { type: 'submit', className: 'btn-primary' }, ev ? 'Save Event Changes' : 'Create Event');
 
+  const speakersSection = el('div', { className: 'form-section' },
+    el('div', { className: 'form-section-header' },
+      el('span', { className: 'form-section-title' }, 'Speakers & Resources'),
+      el('button', {
+        type: 'button',
+        className: 'btn-secondary btn-sm',
+        onclick: () => {
+          syncDraftWidgets();
+          speakerDrafts.push({
+            id: null, title: '', speaker: '', speakerRole: '', linkedin: '', description: '', slides: '', video: '', image: '', tags: []
+          });
+          renderSpeakerEditors();
+        }
+      }, '+ Add Speaker / Resource')
+    ),
+    el('p', { className: 'form-section-hint' }, 'Add speakers now to feature them on the homepage. Come back after the meeting to attach slides & recordings. Uploaded files are stored as soon as you pick them.'),
+    speakersListEl
+  );
+
+  const sponsorsSection = el('div', { className: 'form-section' },
+    el('div', { className: 'form-section-header' },
+      el('span', { className: 'form-section-title' }, 'Event Sponsors'),
+      el('button', { type: 'button', className: 'btn-secondary btn-sm', onclick: toggleQuickSponsor }, '+ Quick-Add Sponsor')
+    ),
+    el('p', { className: 'form-section-hint' }, 'Select sponsors supporting this event. Their logos, summaries, and links will display on the event card.'),
+    sponsorPickerEl,
+    quickSponsorHolder
+  );
+  chapterOnlySections.push(speakersSection, sponsorsSection);
+
   const form = el('form', null,
-    // Section 1: Event Details
     el('div', { className: 'form-section' },
       el('div', { className: 'form-section-header' },
-        el('span', { className: 'form-section-title' }, '1. Event Details')
+        el('span', { className: 'form-section-title' }, 'Event Details')
       ),
-      el('div', { className: 'form-group' },
-        el('label', { className: 'form-checkbox' }, hiddenCb, 'Hidden (only visible here in admin)'),
-        el('div', { className: 'form-hint' }, 'Use for stubs and drafts. Only a title and date are needed; blank times and location are saved as TBA.')
-      ),
+      formGroup('What kind of event? *', kindSelect, 'Community events from other groups go on the separate Community Calendar.'),
       formGroup('Event Title *', titleInput),
       formRow(
         formGroup('Start Date *', dateInput),
         formGroup('End Date (optional)', endDateInput, 'Multi-day events only')
       ),
       formRow(
-        formGroup('Start Time *', startTimeInput),
-        formGroup('End Time *', endTimeInput)
+        formGroup('Start Time *', startTimeInput, 'e.g. 10:00 AM, or TBA'),
+        formGroup('End Time *', endTimeInput, 'e.g. 2:00 PM, or TBA')
       ),
-      formRow(
-        formGroup('Location *', locationInput),
-        formGroup('Event Type *', typeSelect)
-      ),
-      el('div', { className: 'form-group' },
-        el('label', { className: 'form-checkbox' }, isExternalCb, 'External / Sister Group Event (not hosted by ISC2 Tampa Bay)')
-      ),
+      formGroup('Location *', locationInput),
+      formGroup('Event Summary', descInput),
+      urlGroup,
       externalFields,
-      formGroup('Event Summary / Details', descInput),
-      formRow(
-        formGroup('CPE Credits Badge (optional)', cpeInput, 'e.g. 4 CPEs, 6 CPEs'),
-        formGroup('External Event URL (optional)', urlInput, 'LinkedIn event, Eventbrite, BSides site, etc.')
+      chapterFields,
+      formGroup('Event Flyer / Image (optional)', flyerUpload, 'Displays as a preview thumbnail with click-to-zoom on the event card. Uploads are stored as soon as you pick a file.')
+    ),
+
+    speakersSection,
+    sponsorsSection,
+
+    el('div', { className: 'form-section' },
+      el('div', { className: 'form-section-header' },
+        el('span', { className: 'form-section-title' }, 'Publishing')
       ),
-      formGroup('Venue & Parking Tip (optional)', parkingInput, 'Helps first-time attendees know where to park and when doors open'),
-      formGroup('Food (optional)', foodInput, 'Shown in the Discord post. Leave blank if no food is provided.'),
       el('div', { className: 'form-group' },
-        el('label', { className: 'form-checkbox' }, membersOnlyCb, 'Members only (not open to guests)'),
-        el('div', { className: 'form-hint' }, 'Chapter events are otherwise shown as free and open to members and guests.')
+        el('label', { className: 'form-checkbox' }, hiddenCb, 'Draft: hidden from the public site'),
+        el('div', { className: 'form-hint' }, 'Drafts only need a title and date. Clear any time or location you do not know yet and it is saved as TBA. Untick this to publish.')
       ),
-      el('div', { className: 'form-group' },
-        el('label', { className: 'form-checkbox' }, rsvpEnabledCb, 'Enable built-in RSVP form (captures attendee headcount + optional ISC2 ID for CPE reporting)')
-      ),
-      !ev ? el('div', { className: 'form-group' },
-        el('label', { className: 'form-checkbox' }, autoPostUpdateCb, 'Also post announcement to News & Updates (editable anytime in the Updates tab)')
+      offerNews ? el('div', { className: 'form-group' },
+        el('label', { className: 'form-checkbox' }, autoPostUpdateCb, 'Post an announcement to News & Updates (editable anytime in the Updates tab)')
       ) : null,
       el('div', { className: 'form-group' },
-        el('label', { className: 'form-checkbox' }, postToDiscordCb, ev ? 'Post this event to the chapter Discord when saved' : 'Post this event to the chapter Discord'),
-        el('div', { className: 'form-hint' }, 'Sends a summary (date, time, location, cost, speakers, and links) to the Discord announcements channel. Not available while the event is hidden.')
-      ),
-      formGroup('Event Flyer / Image (optional)', flyerUpload, 'Displays as a preview thumbnail with click-to-zoom on the event card.')
-    ),
-
-    // Section 2: Speakers & Resources
-    el('div', { className: 'form-section' },
-      el('div', { className: 'form-section-header' },
-        el('span', { className: 'form-section-title' }, '2. Speakers & Resources'),
-        el('button', {
-          type: 'button',
-          className: 'btn-secondary btn-sm',
-          onclick: () => {
-            syncDraftWidgets();
-            speakerDrafts.push({
-              id: null, title: '', speaker: '', speakerRole: '', linkedin: '', description: '', slides: '', video: '', image: '', tags: []
-            });
-            renderSpeakerEditors();
-          }
-        }, '+ Add Speaker / Resource')
-      ),
-      el('p', { className: 'form-section-hint' }, 'Add speakers now to feature them on the homepage. Come back after the meeting to attach slides & recordings.'),
-      speakersListEl
-    ),
-
-    // Section 3: Sponsors
-    el('div', { className: 'form-section' },
-      el('div', { className: 'form-section-header' },
-        el('span', { className: 'form-section-title' }, '3. Event Sponsors'),
-        el('button', { type: 'button', className: 'btn-secondary btn-sm', onclick: toggleQuickSponsor }, '+ Quick-Add Sponsor')
-      ),
-      el('p', { className: 'form-section-hint' }, 'Select sponsors supporting this event. Their logos, summaries, and links will display on the event card.'),
-      sponsorPickerEl,
-      quickSponsorHolder
+        el('label', { className: 'form-checkbox' }, postToDiscordCb, 'Post this event to the chapter Discord'),
+        el('div', { className: 'form-hint' }, 'Sends a summary (date, time, location, cost, speakers, and links) to the Discord announcements channel. Not available for drafts.')
+      )
     ),
 
     el('div', { className: 'form-actions' },
@@ -889,9 +1052,42 @@ function showEventForm(id) {
     )
   );
 
+  syncKind(false);
+
+  let dirty = false;
+  form.addEventListener('input', () => { dirty = true; });
+  form.addEventListener('change', () => { dirty = true; });
+
+  // Returns an error message, or '' when the dates and times make sense
+  function checkSchedule(startTime, endTime) {
+    if (startTime === null) return 'Start time is not a time. Use something like 10:00 AM, or TBA.';
+    if (endTime === null) return 'End time is not a time. Use something like 2:00 PM, or TBA.';
+    if (endDateInput.value && dateInput.value && endDateInput.value < dateInput.value) return 'End date is before the start date.';
+    const singleDay = !endDateInput.value || endDateInput.value === dateInput.value;
+    const a = timeToMinutes(startTime);
+    const b = timeToMinutes(endTime);
+    if (singleDay && a !== null && b !== null && b <= a) return 'End time must be after the start time.';
+    return '';
+  }
+
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     syncDraftWidgets();
+
+    const kind = EVENT_KINDS[kindSelect.value];
+    const startTime = normalizeTime(startTimeInput.value);
+    const endTime = normalizeTime(endTimeInput.value);
+    const problem = checkSchedule(startTime, endTime);
+    if (problem) {
+      toast(problem, true);
+      return;
+    }
+    if (startTime) startTimeInput.value = startTime;
+    if (endTime) endTimeInput.value = endTime;
+
+    const announcing = !hiddenCb.checked && (postToDiscordCb.checked || (offerNews && autoPostUpdateCb.checked));
+    const today = new Date().toISOString().slice(0, 10);
+    if (announcing && dateInput.value < today && !confirm('This event date is in the past. Announce it anyway?')) return;
 
     const cleanedPresentations = speakerDrafts
       .filter((d) => d.title && d.title.trim())
@@ -908,30 +1104,31 @@ function showEventForm(id) {
         tags: d.tags || []
       }));
 
+    const ext = kind.isExternal;
     const body = {
       title: titleInput.value.trim(),
       date: dateInput.value,
       endDate: endDateInput.value || null,
-      startTime: startTimeInput.value.trim(),
-      endTime: endTimeInput.value.trim(),
+      startTime,
+      endTime,
       location: locationInput.value.trim(),
-      type: typeSelect.value,
+      type: kind.type,
       description: descInput.value.trim() || null,
       url: urlInput.value.trim() || null,
       image: flyerUpload.getValue(),
-      cpeCredits: cpeInput.value.trim() || null,
-      parkingInfo: parkingInput.value.trim() || null,
-      food: foodInput.value.trim() || null,
-      membersOnly: membersOnlyCb.checked,
-      rsvpEnabled: rsvpEnabledCb.checked,
+      cpeCredits: ext ? null : (cpeInput.value.trim() || null),
+      parkingInfo: ext ? null : (parkingInput.value.trim() || null),
+      food: ext ? null : (foodInput.value.trim() || null),
+      membersOnly: !ext && membersOnlyCb.checked,
+      rsvpEnabled: !ext && rsvpEnabledCb.checked,
       hidden: hiddenCb.checked,
-      autoPostUpdate: !id && autoPostUpdateCb.checked,
+      autoPostUpdate: offerNews && autoPostUpdateCb.checked && !hiddenCb.checked,
       postToDiscord: postToDiscordCb.checked && !hiddenCb.checked,
-      isExternal: isExternalCb.checked,
-      showOnHome: isExternalCb.checked && showOnHomeCb.checked,
-      hostOrg: isExternalCb.checked ? (hostOrgInput.value.trim() || null) : null,
-      cost: isExternalCb.checked ? (costInput.value.trim() || null) : null,
-      registerUrl: isExternalCb.checked ? (registerUrlInput.value.trim() || null) : null,
+      isExternal: ext,
+      showOnHome: ext && showOnHomeCb.checked,
+      hostOrg: ext ? (hostOrgInput.value.trim() || null) : null,
+      cost: ext ? (costInput.value.trim() || null) : null,
+      registerUrl: ext ? (registerUrlInput.value.trim() || null) : null,
       sponsorIds: Array.from(selectedSponsorIds),
       presentations: cleanedPresentations
     };
@@ -944,26 +1141,28 @@ function showEventForm(id) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body)
       });
-      if (!res.ok) throw new Error('Save failed');
+      if (!res.ok) throw await responseError(res, 'Could not save the event');
       const saved = await res.json().catch(() => ({}));
-      closeModal();
+      forceCloseModal();
       const discordNote = {
         posted: ' and posted to Discord',
         not_configured: ', but Discord is not set up (DISCORD_WEBHOOK_URL)',
         failed: ', but the Discord post failed',
-        hidden: ', not posted to Discord because it is hidden'
+        hidden: ', not posted to Discord because it is a draft'
       }[saved.discord] || '';
-      const base = id ? 'Event updated' : (autoPostUpdateCb.checked ? 'Event created & posted to News & Updates' : 'Event created');
+      const newsNote = body.autoPostUpdate ? ' (announced in News & Updates)' : '';
+      const base = (id ? (wasHidden && !body.hidden ? 'Event published' : 'Event updated') : 'Event created') + newsNote;
       toast(base + discordNote, saved.discord === 'failed' || saved.discord === 'not_configured');
       await Promise.allSettled([loadEvents(), loadPresentations(), loadSponsors(), loadUpdates()]);
-    } catch {
-      toast('Error saving event', true);
+    } catch (err) {
+      toast(err.message || 'Error saving event', true);
     } finally {
       submitBtn.disabled = false;
     }
   });
 
   openModal(formTitle, form, true);
+  modalGuard = () => !dirty || confirm('Discard your unsaved changes to this event?');
 }
 
 async function deleteEvent(id) {
