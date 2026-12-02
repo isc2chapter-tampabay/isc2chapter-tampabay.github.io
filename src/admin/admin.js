@@ -503,7 +503,7 @@ function showEventForm(id) {
   const autoPostUpdateCb = el('input', { type: 'checkbox', checked: !ev });
   const isExternalCb = el('input', { type: 'checkbox', checked: Boolean(ev?.is_external) });
   const hostOrgInput = el('input', { name: 'hostOrg', value: ev?.host_org || '', placeholder: 'e.g. OWASP Tampa, DC813, WiCyS Tampa Bay' });
-  const costInput = el('input', { name: 'cost', value: ev?.cost || '', placeholder: 'e.g. Free, $50, $749 to $999' });
+  const costInput = el('input', { name: 'cost', value: ev?.cost || '', placeholder: 'e.g. Free, $50, Varies, Unknown', list: 'event-cost-options' });
   const registerUrlInput = el('input', { name: 'registerUrl', type: 'url', value: ev?.register_url || '', placeholder: 'https://... (defaults to the External Event URL)' });
   const typeSelect = el('select', { name: 'type', required: true },
     el('option', { value: 'chapter', selected: ev?.type === 'chapter' || !ev }, 'Chapter Meeting'),
@@ -513,8 +513,11 @@ function showEventForm(id) {
   const hostOrgGroup = formGroup('Hosting Organization (for external / sister group events)', hostOrgInput, 'Shown clearly as "Hosted by <Organization>" so visitors know it is not an official ISC2 Tampa Bay event.');
   const externalFields = el('div', null,
     hostOrgGroup,
+    el('datalist', { id: 'event-cost-options' },
+      ...['Free', 'Varies', 'Unknown'].map((v) => el('option', { value: v }))
+    ),
     formRow(
-      formGroup('Cost', costInput, 'Start with "Free" for the green FREE badge. Anything else shows as a paid badge. Blank shows "check with host".'),
+      formGroup('Cost', costInput, '"Free" shows a green badge, "Varies" a blue badge, and a price an amber badge. Blank or "Unknown" shows "Cost unknown: check with host". You can add detail, e.g. "Varies by ticket type".'),
       formGroup('Registration URL (optional)', registerUrlInput, 'Used by the "Register with External Host" button.')
     )
   );

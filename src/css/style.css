@@ -3574,6 +3574,7 @@ button.event-meta-cal--dark:hover {
 }
 .event-cost-pill--free { background: #2F6B1E; color: #FFFFFF; }
 .event-cost-pill--paid { background: #FEF3C7; color: #78350F; border-color: #F0C36D; }
+.event-cost-pill--varies { background: #E0ECFA; color: #1E3A5F; border-color: #A9C4E4; }
 .event-cost-pill--unknown { background: #F1F5F9; color: #475569; border-color: #CBD5E1; }
 .external-event-logo-link { flex-shrink: 0; }
 .external-event-logo {
