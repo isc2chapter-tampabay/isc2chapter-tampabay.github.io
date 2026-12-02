@@ -11,11 +11,11 @@ Source for [isc2chapter-tampabay.org](https://isc2chapter-tampabay.org), the web
 - **Uploads:** Cloudflare R2 (`isc2-tampa-uploads`), served at `/uploads/*`
 - **Forms:** Cloudflare Turnstile for bot checks, Mailchimp for newsletter signups
 
-Event and presentation data is fetched from the API when the site builds, then refreshed in the browser by `src/js/dynamic.js`.
+Content stored in D1 is fetched from the API when the site builds, then refreshed in the browser by `src/js/dynamic.js`. Saved changes appear without a new deploy.
 
 ## Getting started
 
-Requires Node.js 22.12 or later (needed by Wrangler).
+Requires Node.js 22.12 or later (needed by Wrangler). There is no test suite or linter.
 
 ```sh
 npm ci
@@ -57,7 +57,7 @@ Admin login is skipped on localhost only, when `CF_ACCESS_TEAM_DOMAIN` is not se
 | Page copy | `src/{page}/index.njk` |
 | Styles | `src/css/style.css` |
 
-Files in `src/_fallbacks/` are used only when the API is unavailable at build time. Editing them does not change live content.
+Files in `src/_fallbacks/` are used only when `API_URL` is unset or the API is unavailable at build time. Editing them does not change live content.
 
 ## Admin access
 
@@ -73,7 +73,7 @@ Bindings and non-secret variables are in `wrangler.toml`. These secrets are set 
 | --- | --- |
 | `CF_ACCESS_TEAM_DOMAIN` | Cloudflare Access team name |
 | `TURNSTILE_SECRET_KEY` | Form bot checks |
-| `MAILCHIMP_API_KEY`, `MAILCHIMP_LIST_ID`, `MAILCHIMP_SERVER_PREFIX`, `MAILCHIMP_SIGNUP_TAG` | Newsletter signup |
+| `MAILCHIMP_API_KEY`, `MAILCHIMP_LIST_ID`, `MAILCHIMP_SERVER_PREFIX` | Newsletter signup |
 
 GitHub Actions also needs `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. Never commit secrets.
 
@@ -83,7 +83,7 @@ If `CF_ACCESS_TEAM_DOMAIN` or `CF_ACCESS_AUD` is missing in a deployed environme
 
 Pushing to `main` runs `.github/workflows/deploy.yml`, which builds the site and deploys it to Cloudflare Pages.
 
-Database changes are not applied automatically. The full schema is in `schema.sql`, with incremental changes in `migrations/`. Apply a migration before deploying code that depends on it:
+Database changes are not applied automatically. The full schema is in `schema.sql`, with incremental changes in `migrations/`. Update both when the schema changes, and apply the migration before deploying code that depends on it:
 
 ```sh
 npx wrangler d1 execute isc2-tampa-db --remote --file=migrations/<file>.sql
@@ -91,10 +91,10 @@ npx wrangler d1 execute isc2-tampa-db --remote --file=migrations/<file>.sql
 
 ## Contributing
 
-- Never use em dashes in site copy, UI labels, or documentation.
-- Event dates use `YYYY-MM-DD` and times use `h:MM AM/PM`.
-- Event types are `chapter`, `community`, or `holiday`.
-- Put images in `src/images/`. Name leadership photos `firstname-lastname.jpg`.
-- Do not edit `_site/`, `src/CNAME`, or `package-lock.json` by hand.
+Pushes to `main` go live immediately, so use a branch and pull request for changes that need review. Before opening one, run:
 
-See `CLAUDE.md` and `AGENTS.md` for more project conventions.
+```sh
+npx @11ty/eleventy --dryrun
+```
+
+Code and content conventions (dates, event types, images, files not to edit) are in [AGENTS.md](AGENTS.md), which applies to people and coding agents.
