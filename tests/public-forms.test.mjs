@@ -5,6 +5,7 @@ import * as rsvps from '../functions/api/rsvps.js';
 import * as mentorship from '../functions/api/mentorship.js';
 import * as volunteers from '../functions/api/volunteer-applications.js';
 import * as subscribe from '../functions/api/subscribe.js';
+import * as sponsorInquiries from '../functions/api/sponsor-inquiries.js';
 
 const input = { eventId: 'event-1', name: 'Original guest', email: 'guest@example.invalid', isc2Id: '12345', notes: 'Accessible entrance', turnstileToken: 'test-token' };
 function context(DB, body = input, env = {}) {
@@ -17,6 +18,7 @@ for (const [name, handler, body, table] of [
   ['RSVP', rsvps, input, 'rsvps'],
   ['mentorship', mentorship, { ...input, role: 'mentee' }, 'mentorship_requests'],
   ['volunteer', volunteers, input, 'volunteer_applications'],
+  ['sponsor inquiry', sponsorInquiries, { ...input, company: 'Acme', tier: 'supporter' }, 'sponsor_inquiries'],
   ['newsletter', subscribe, input, 'rsvps']
 ]) {
   test(`${name} fails closed when bot service is unconfigured`, async t => {
@@ -136,3 +138,92 @@ for (const [handler, table] of [[mentorship, 'mentorship_requests'], [volunteers
     assert.equal(DB.sqlite.prepare(`SELECT archived_at FROM ${table}`).get().archived_at, null);
   });
 }
+
+const sponsorInput = { company: 'Acme Security', name: 'Pat Sponsor', email: 'pat@example.invalid', phone: '(813) 555-0100', tier: 'sustaining', message: 'Interested in Q1', turnstileToken: 'test-token' };
+
+test('sponsor inquiry is stored with its details', async t => {
+  bot(t); const DB = createDB(); t.after(() => DB.close());
+  const res = await sponsorInquiries.onRequestPost(context(DB, sponsorInput));
+  assert.equal(res.status, 200);
+  assert.equal((await res.json()).ok, true);
+  const row = DB.sqlite.prepare('SELECT company,name,email,phone,tier,message,status FROM sponsor_inquiries').get();
+  assert.deepEqual({ ...row }, { company: 'Acme Security', name: 'Pat Sponsor', email: 'pat@example.invalid', phone: '(813) 555-0100', tier: 'sustaining', message: 'Interested in Q1', status: 'new' });
+});
+
+for (const [label, overrides] of [
+  ['missing company', { company: '' }], ['unknown tier', { tier: 'platinum' }],
+  ['bad phone', { phone: 'call me maybe' }], ['long message', { message: 'x'.repeat(2001) }]
+]) {
+  test(`sponsor inquiry rejects ${label} without storing it`, async t => {
+    bot(t); const DB = createDB(); t.after(() => DB.close());
+    const res = await sponsorInquiries.onRequestPost(context(DB, { ...sponsorInput, ...overrides }));
+    assert.equal(res.status, 400);
+    assert.equal(DB.sqlite.prepare('SELECT COUNT(*) n FROM sponsor_inquiries').get().n, 0);
+  });
+}
+
+test('repeat sponsor inquiry keeps the open one and returns the same response', async t => {
+  bot(t); const DB = createDB(); t.after(() => DB.close());
+  const first = await sponsorInquiries.onRequestPost(context(DB, sponsorInput));
+  const second = await sponsorInquiries.onRequestPost(context(DB, { ...sponsorInput, company: 'Impersonator', message: 'Replaced' }));
+  assert.deepEqual(await first.json(), await second.json());
+  const rows = DB.sqlite.prepare('SELECT company,message FROM sponsor_inquiries').all();
+  assert.deepEqual(rows.map(r => ({ ...r })), [{ company: 'Acme Security', message: 'Interested in Q1' }]);
+});
+
+test('sponsor inquiry archive date starts on archive, persists on repeat, clears on reopen', async t => {
+  bot(t); const DB = createDB(); t.after(() => DB.close());
+  await sponsorInquiries.onRequestPost(context(DB, sponsorInput));
+  const { id } = DB.sqlite.prepare('SELECT id FROM sponsor_inquiries').get();
+  await sponsorInquiries.onRequestPut(context(DB, { id, status: 'archived' }));
+  const first = DB.sqlite.prepare('SELECT archived_at FROM sponsor_inquiries').get().archived_at;
+  assert.ok(first);
+  await sponsorInquiries.onRequestPut(context(DB, { id, status: 'archived' }));
+  assert.equal(DB.sqlite.prepare('SELECT archived_at FROM sponsor_inquiries').get().archived_at, first);
+  await sponsorInquiries.onRequestPut(context(DB, { id, status: 'contacted' }));
+  assert.equal(DB.sqlite.prepare('SELECT archived_at FROM sponsor_inquiries').get().archived_at, null);
+});
+
+const officerHook = 'https://discord.com/api/webhooks/123/officer-token';
+function botAndDiscord(t, discord = async () => new Response(null, { status: 204 })) {
+  const calls = [];
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    if (String(url).startsWith('https://discord.com/')) { calls.push(JSON.parse(init.body)); return discord(); }
+    return Response.json({ success: true, hostname: 'isc2chapter-tampabay.org' });
+  });
+  return calls;
+}
+
+test('new sponsor inquiry alerts officers with only the organization and tier', async t => {
+  const calls = botAndDiscord(t); const DB = createDB(); t.after(() => DB.close());
+  const res = await sponsorInquiries.onRequestPost(context(DB, sponsorInput, { OFFICER_DISCORD_WEBHOOK_URL: officerHook }));
+  assert.equal(res.status, 200);
+  assert.equal(calls.length, 1);
+  assert.match(calls[0].content, /Acme Security/);
+  assert.match(calls[0].content, /Sustaining Partner/);
+  assert.match(calls[0].content, /\/admin\//);
+  assert.doesNotMatch(JSON.stringify(calls[0]), /pat@example|555-0100|Pat Sponsor|Interested in Q1/);
+  assert.deepEqual(calls[0].allowed_mentions, { parse: [] });
+});
+
+test('repeat sponsor inquiry does not alert officers again', async t => {
+  const calls = botAndDiscord(t); const DB = createDB(); t.after(() => DB.close());
+  const env = { OFFICER_DISCORD_WEBHOOK_URL: officerHook };
+  await sponsorInquiries.onRequestPost(context(DB, sponsorInput, env));
+  await sponsorInquiries.onRequestPost(context(DB, { ...sponsorInput, company: 'Again' }, env));
+  assert.equal(calls.length, 1);
+});
+
+test('sponsor inquiry skips the alert when no officer webhook is set', async t => {
+  const calls = botAndDiscord(t); const DB = createDB(); t.after(() => DB.close());
+  const res = await sponsorInquiries.onRequestPost(context(DB, sponsorInput, { DISCORD_WEBHOOK_URL: officerHook }));
+  assert.equal(res.status, 200);
+  assert.equal(calls.length, 0);
+});
+
+test('a failing officer alert does not fail the sponsor inquiry', async t => {
+  botAndDiscord(t, async () => { throw new Error('network down'); }); const DB = createDB(); t.after(() => DB.close());
+  const res = await sponsorInquiries.onRequestPost(context(DB, sponsorInput, { OFFICER_DISCORD_WEBHOOK_URL: officerHook }));
+  assert.equal(res.status, 200);
+  assert.equal(DB.sqlite.prepare('SELECT COUNT(*) n FROM sponsor_inquiries').get().n, 1);
+});

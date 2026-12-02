@@ -10,8 +10,9 @@ The proposed periods are:
 | Complete RSVP records, including attendance and ISC2 ID | 365 days | After the event's final day |
 | Archived mentorship requests | 365 days | When the request is archived |
 | Archived volunteer applications | 365 days | When the application is archived |
+| Archived sponsor inquiries | 365 days | When the inquiry is archived |
 
-The proposed notes rule clears all RSVP free-text notes, because accommodation information is not stored separately. It does not delete the rest of the RSVP. Active mentorship requests and volunteer applications are retained. Future events and events with a future end date are retained. Event cleanup waits until after the cutoff calendar day; archive cleanup uses UTC timestamps. Unparseable event dates or archive timestamps do not match the cleanup queries. Reopening a request clears its archive timestamp; archiving it again starts a new clock. Repeated saves of an already archived request preserve its original archive timestamp.
+The proposed notes rule clears all RSVP free-text notes, because accommodation information is not stored separately. It does not delete the rest of the RSVP. Active mentorship requests, volunteer applications, and sponsor inquiries are retained. Future events and events with a future end date are retained. Event cleanup waits until after the cutoff calendar day; archive cleanup uses UTC timestamps. Unparseable event dates or archive timestamps do not match the cleanup queries. Reopening a request clears its archive timestamp; archiving it again starts a new clock. Repeated saves of an already archived request preserve its original archive timestamp.
 
 Migration `010_retention_timestamps.sql` adds `archived_at` to mentorship requests and volunteer applications. Existing archived rows receive the migration time, so they receive a full retention period instead of being deleted based on an old submission date. Rows without an archive timestamp are not eligible for cleanup. Apply this migration through the normal approved migration process before any future cleanup command. The schema file includes the new columns for fresh installations.
 

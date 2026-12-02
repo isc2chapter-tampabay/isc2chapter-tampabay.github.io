@@ -33,7 +33,8 @@ export function buildRetentionPlan(policy, asOf = 'now') {
     { label: 'RSVP accommodation notes to clear', table: 'rsvps', where: `notes IS NOT NULL AND notes != '' AND ${expiredEvent(policy.accommodationNotesDays)}`, update: 'UPDATE rsvps SET notes = NULL' },
     { label: 'Expired RSVP records to delete', table: 'rsvps', where: expiredEvent(policy.rsvpDays) },
     { label: 'Archived mentorship requests to delete', table: 'mentorship_requests', where: oldArchive },
-    { label: 'Archived volunteer applications to delete', table: 'volunteer_applications', where: oldArchive }
+    { label: 'Archived volunteer applications to delete', table: 'volunteer_applications', where: oldArchive },
+    { label: 'Archived sponsor inquiries to delete', table: 'sponsor_inquiries', where: oldArchive }
   ];
   return {
     counts: actions.map(action => ({ label: action.label, sql: `SELECT COUNT(*) AS count FROM ${action.table} WHERE ${action.where};` })),
