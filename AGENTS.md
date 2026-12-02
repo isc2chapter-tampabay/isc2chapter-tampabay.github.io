@@ -41,6 +41,7 @@ Pushing to the `preview` branch deploys a preview at `preview.isc2chapter-tampab
 
 ## Conventions
 
+- **Never add AI attribution or authorship lines** anywhere: no `Co-Authored-By` trailers, "Generated with Claude Code" (or similar) lines, or AI author credits in commit messages, PR titles or descriptions, issues, code, comments, or documentation.
 - **Never use em dashes (`—` or `&mdash;`)** in site copy, UI labels, comments, documentation, or responses. Use commas, periods, colons, parentheses, or hyphens instead.
 - Dates are `YYYY-MM-DD`. Event times are `h:MM AM/PM`, or `TBA` when unknown.
 - Event `type` is `chapter`, `community`, or `holiday`. `start_time`, `end_time`, and `location` are required (the API stores `TBA` if blank).
