@@ -2,92 +2,139 @@
 // Requires the DISCORD_WEBHOOK_URL secret on the Cloudflare Pages project.
 
 const WEBHOOK_RE = /^https:\/\/(?:canary\.|ptb\.)?discord(?:app)?\.com\/api\/webhooks\/\d+\/[\w-]+$/;
-const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const TIME_RE = /^(\d{1,2})(?::(\d{2}))?\s*(AM|PM)$/i;
 
 const clip = (text, max) => {
   const s = String(text || "").trim();
   return s.length > max ? s.slice(0, max - 3).trimEnd() + "..." : s;
 };
-const known = (t) => (/^\d/.test(t || "") ? t : "");
+// Escape Discord markdown in admin-entered text so names cannot break links or formatting
+const plain = (text) => String(text || "").trim().replace(/([\\*_`~|[\]<>])/g, "\\$1");
+const known = (t) => (TIME_RE.test(String(t || "").trim()) ? String(t).trim() : "");
 
-function longDate(dateStr) {
+function shortDate(dateStr, withYear) {
   const [y, m, d] = String(dateStr).split("-").map(Number);
   if (!y || !m || !d) return String(dateStr || "");
-  const day = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
-  return `${DAYS[day]}, ${MONTHS[m - 1]} ${d}, ${y}`;
+  const day = DAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
+  return `${day}, ${MONTHS[m - 1]} ${d}${withYear ? `, ${y}` : ""}`;
 }
 
-function whenText(ev) {
+// Unix seconds for an Eastern wall-clock time, for Discord's relative "in 3 days" timestamp
+function easternUnix(dateStr, timeStr) {
+  const [y, mo, d] = String(dateStr).split("-").map(Number);
+  const m = String(timeStr || "").trim().match(TIME_RE);
+  if (!y || !m) return null;
+  let h = Number(m[1]) % 12;
+  if (m[3].toUpperCase() === "PM") h += 12;
+  const wall = Date.UTC(y, mo - 1, d, h, Number(m[2] || 0));
+  const offsetAt = (ms) => {
+    const p = {};
+    new Intl.DateTimeFormat("en-US", {
+      timeZone: "America/New_York", hourCycle: "h23",
+      year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric",
+    }).formatToParts(new Date(ms)).forEach((x) => { p[x.type] = Number(x.value); });
+    return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute) - ms;
+  };
+  return Math.round((wall - offsetAt(wall - offsetAt(wall))) / 1000);
+}
+
+function whenLine(ev) {
   const st = known(ev.start_time);
   const et = known(ev.end_time);
+  let text;
   if (ev.end_date && ev.end_date !== ev.date) {
-    const start = `${longDate(ev.date)}${st ? `, ${st}` : ""}`;
-    const end = `${longDate(ev.end_date)}${et ? `, ${et}` : ""}`;
-    return `${start} to ${end}${st || et ? "" : " (times TBA)"}`;
+    const sameYear = ev.end_date.slice(0, 4) === ev.date.slice(0, 4);
+    text = `${shortDate(ev.date, !sameYear)}${st ? ` ${st}` : ""} - ${shortDate(ev.end_date, true)}${et ? ` ${et}` : ""}`;
+    text += st || et ? " ET" : " (times TBA)";
+  } else {
+    const times = st && et ? `${st} - ${et} ET` : st ? `${st} ET` : "time TBA";
+    text = `${shortDate(ev.date, true)} · ${times}`;
   }
-  const times = st && et ? `${st} - ${et}` : st ? `starts ${st}` : "time TBA";
-  return `${longDate(ev.date)}, ${times}`;
+  const unix = st ? easternUnix(ev.date, st) : null;
+  return `**${text}**${unix ? ` (<t:${unix}:R>)` : ""}`;
 }
 
 function costText(cost) {
   const c = String(cost || "").trim();
-  if (!c || /^(unknown|tba|tbd)\b/i.test(c)) return "Unknown, check with host";
-  return c;
+  if (!c || /^(unknown|tba|tbd)\b/i.test(c)) return "Cost unknown, check with host";
+  return /^free\b/i.test(c) ? c.replace(/^free/i, "Free") : c;
 }
 
 function absolute(url, origin) {
   if (!url) return null;
   try {
     const u = new URL(url, origin);
-    return u.protocol === "https:" || u.protocol === "http:" ? u.href : null;
+    // Parentheses would end a Discord markdown link early
+    return u.protocol === "https:" || u.protocol === "http:" ? u.href.replace(/\(/g, "%28").replace(/\)/g, "%29") : null;
   } catch {
     return null;
   }
 }
 
+const link = (label, url) => (url ? `[${plain(label)}](${url})` : plain(label));
+
 export function buildEventMessage(ev, origin) {
   const isExt = Boolean(ev.is_external);
   const eventsPage = `${origin}/events/`;
-  const fields = [
-    { name: "When", value: clip(whenText(ev), 1024), inline: false },
-    { name: "Where", value: clip(ev.location || "TBA", 1024), inline: false },
+  const location = String(ev.location || "").trim();
+  const mapUrl = location && !/^tba\b/i.test(location)
+    ? absolute(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(location)}`)
+    : null;
+
+  // Key facts as short icon lines; Discord has no field that is this compact
+  const facts = [
+    `🗓️ ${whenLine(ev)}`,
+    `📍 ${link(location || "Location TBA", mapUrl)}`,
   ];
   if (isExt) {
-    fields.push({ name: "Hosted by", value: clip(ev.host_org || "Community partner", 1024), inline: true });
-    fields.push({ name: "Cost", value: clip(costText(ev.cost), 1024), inline: true });
+    facts.push(`🏢 Hosted by ${plain(ev.host_org) || "a community partner"}`);
+    facts.push(`💵 ${plain(costText(ev.cost))}`);
   } else if (ev.cpe_credits) {
-    fields.push({ name: "CPE", value: clip(ev.cpe_credits, 1024), inline: true });
+    facts.push(`🎓 ${plain(ev.cpe_credits)}`);
   }
-  const speakers = (ev.presentations || [])
-    .filter((p) => p && p.title)
-    .map((p) => `- ${p.speaker ? `${p.speaker}: ` : ""}${p.title}`);
-  if (speakers.length) fields.push({ name: "Speakers", value: clip(speakers.join("\n"), 1024), inline: false });
 
-  const links = [];
   const register = isExt ? absolute(ev.register_url || ev.url, origin) : null;
-  if (register) links.push(`[Register with external host](${register})`);
-  const details = absolute(ev.url, origin);
-  if (details && details !== register) links.push(`[Event page](${details})`);
-  links.push(!isExt && ev.rsvp_enabled ? `[RSVP on our site](${eventsPage})` : `[Chapter calendar](${eventsPage})`);
-  fields.push({ name: "Links", value: links.join(" | "), inline: false });
+  const cta = isExt
+    ? (register ? `**[Register with the host](${register})**` : `**[Details](${eventsPage})**`)
+    : (ev.rsvp_enabled ? `**[RSVP on our site](${eventsPage})**` : `**[Details](${eventsPage})**`);
+
+  const summary = clip(ev.description, 280);
+  const description = [summary, facts.join("\n"), cta].filter(Boolean).join("\n\n");
+
+  const fields = [];
+  const speakers = (ev.presentations || []).filter((p) => p && p.title);
+  if (speakers.length) {
+    fields.push({
+      name: speakers.length === 1 ? "Speaker" : "Speakers",
+      value: clip(speakers.map((p) => `**${plain(p.speaker) || "TBA"}**\n${plain(p.title)}`).join("\n\n"), 1024),
+    });
+  }
+  const sponsors = (ev.sponsors || []).filter((sp) => sp && sp.name);
+  if (sponsors.length) {
+    fields.push({
+      name: "Thanks to our sponsors",
+      value: clip(sponsors.map((sp) => link(sp.name, absolute(sp.url, origin))).join(" · "), 1024),
+    });
+  }
 
   const image = absolute(ev.image, origin);
   return {
     username: "ISC2 Tampa Bay Events",
     // Event text comes from admins, but never let it ping @everyone, roles, or users
     allowed_mentions: { parse: [] },
-    content: isExt ? "New community event on the chapter calendar" : "New ISC2 Tampa Bay chapter event",
+    content: isExt ? "New community event on our calendar" : "New chapter event",
     embeds: [{
       title: clip(ev.title, 256),
       url: absolute(isExt ? ev.url : null, origin) || eventsPage,
-      description: clip(ev.description, 2000) || undefined,
+      description: clip(description, 4096),
       color: isExt ? 0xd97706 : 0x3f8f29,
       fields,
       thumbnail: image ? { url: image } : undefined,
       footer: isExt
-        ? { text: "Not an ISC2 Tampa Bay event. Listed for awareness only, not necessarily an endorsement." }
-        : { text: "ISC2 Tampa Bay Chapter" },
+        ? { text: "Not an ISC2 Tampa Bay event. Listed for awareness only, not an endorsement." }
+        : { text: "ISC2 Tampa Bay Chapter · Members and guests welcome" },
     }],
   };
 }
