@@ -1042,7 +1042,7 @@ function showEventForm(id, opts = {}) {
       ) : null,
       el('div', { className: 'form-group' },
         el('label', { className: 'form-checkbox' }, postToDiscordCb, 'Post this event to the chapter Discord'),
-        el('div', { className: 'form-hint' }, 'Sends a summary (date, time, location, cost, speakers, and links) to the Discord announcements channel. Not available for drafts.')
+        el('div', { className: 'form-hint' }, 'Sends a summary (date, time, location, cost, speakers, and links) to the chapter Discord channels. Not available for drafts.')
       )
     ),
 
@@ -1148,11 +1148,12 @@ function showEventForm(id, opts = {}) {
         posted: ' and posted to Discord',
         not_configured: ', but Discord is not set up (DISCORD_WEBHOOK_URL)',
         failed: ', but the Discord post failed',
+        partial: ', but the post reached only some Discord channels',
         hidden: ', not posted to Discord because it is a draft'
       }[saved.discord] || '';
       const newsNote = body.autoPostUpdate ? ' (announced in News & Updates)' : '';
       const base = (id ? (wasHidden && !body.hidden ? 'Event published' : 'Event updated') : 'Event created') + newsNote;
-      toast(base + discordNote, saved.discord === 'failed' || saved.discord === 'not_configured');
+      toast(base + discordNote, ['failed', 'partial', 'not_configured'].includes(saved.discord));
       await Promise.allSettled([loadEvents(), loadPresentations(), loadSponsors(), loadUpdates()]);
     } catch (err) {
       toast(err.message || 'Error saving event', true);
