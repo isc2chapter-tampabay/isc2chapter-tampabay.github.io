@@ -10,6 +10,7 @@ let presentations = [];
 let sponsors = [];
 let updates = [];
 let mentorshipRequests = [];
+let sponsorInquiries = [];
 let volunteerRoles = [];
 let volunteerApplications = [];
 
@@ -35,7 +36,8 @@ async function loadAll() {
     loadPresentations(),
     loadVolunteerRoles(),
     loadVolunteerApplications(),
-    loadMentorship()
+    loadMentorship(),
+    loadSponsorInquiries()
   ]);
 }
 
@@ -1921,6 +1923,89 @@ function renderMentorship() {
   }
 }
 
+
+// =====================================================================
+// SPONSOR INQUIRIES
+// =====================================================================
+
+const SPONSOR_TIER_LABELS = {
+  sustaining: 'Sustaining Partner',
+  supporter: 'Supporter',
+  not_sure: 'Not sure yet'
+};
+
+async function loadSponsorInquiries() {
+  try {
+    const res = await fetch(`${API}/sponsor-inquiries`);
+    if (!res.ok) throw new Error('Load failed');
+    sponsorInquiries = await res.json();
+    renderSponsorInquiries();
+  } catch {
+    const list = document.getElementById('sponsor-inquiries-list');
+    if (list) list.textContent = 'Failed to load sponsor inquiries.';
+  }
+}
+
+function renderSponsorInquiries() {
+  const list = document.getElementById('sponsor-inquiries-list');
+  if (!list) return;
+  list.replaceChildren();
+  if (!sponsorInquiries.length) {
+    list.appendChild(el('p', { className: 'loading' }, 'No sponsor inquiries yet via /sponsorship/.'));
+    return;
+  }
+
+  for (const inq of sponsorInquiries) {
+    const tierBadge = el('span', { className: inq.tier === 'sustaining' ? 'badge badge--green' : 'badge badge--navy' }, SPONSOR_TIER_LABELS[inq.tier] || inq.tier);
+    const statusSelect = el('select', { style: 'padding:5px 8px;border:1px solid var(--border);border-radius:6px;font-size:12px;', 'aria-label': `Status for ${inq.company}` },
+      el('option', { value: 'new', selected: inq.status === 'new' }, 'New'),
+      el('option', { value: 'contacted', selected: inq.status === 'contacted' }, 'Contacted'),
+      el('option', { value: 'archived', selected: inq.status === 'archived' }, 'Archived')
+    );
+    statusSelect.addEventListener('change', async () => {
+      try {
+        const res = await fetch(`${API}/sponsor-inquiries`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: inq.id, status: statusSelect.value })
+        });
+        if (!res.ok) throw await responseError(res, 'Could not update the inquiry');
+        toast('Inquiry status updated');
+      } catch (err) {
+        toast(err.message, true);
+      }
+      loadSponsorInquiries();
+    });
+
+    const received = inq.created_at ? String(inq.created_at).slice(0, 10) : '';
+    list.appendChild(
+      el('div', { className: inq.status === 'new' ? 'item-card item-card--upcoming' : 'item-card' },
+        el('div', { className: 'item-card-info' },
+          el('div', { className: 'item-card-title' }, inq.company, tierBadge),
+          el('div', { className: 'item-card-meta' },
+            el('span', null, inq.name),
+            el('a', { href: `mailto:${inq.email}` }, inq.email),
+            inq.phone ? el('a', { href: `tel:${inq.phone.replace(/[^0-9+]/g, '')}` }, inq.phone) : null,
+            received ? el('span', null, `Received ${received}`) : null
+          ),
+          inq.message ? el('p', { style: 'font-size:13px;color:var(--body-text);margin-top:8px;white-space:pre-line;' }, inq.message) : null
+        ),
+        el('div', { className: 'item-card-actions' },
+          statusSelect,
+          el('button', {
+            className: 'btn-danger btn-sm',
+            onclick: async () => {
+              if (!confirm(`Delete the sponsor inquiry from ${inq.company}? This cannot be undone.`)) return;
+              await fetch(`${API}/sponsor-inquiries?id=${encodeURIComponent(inq.id)}`, { method: 'DELETE' });
+              toast('Inquiry deleted');
+              loadSponsorInquiries();
+            }
+          }, 'Delete')
+        )
+      )
+    );
+  }
+}
 
 // =====================================================================
 // VOLUNTEER OPENINGS & APPLICATIONS

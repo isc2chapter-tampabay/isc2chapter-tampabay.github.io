@@ -20,6 +20,7 @@ const PUBLIC_POST_ROUTES = new Set([
   "/api/subscribe",
   "/api/rsvps",
   "/api/mentorship",
+  "/api/sponsor-inquiries",
   "/api/volunteer-applications"
 ]);
 

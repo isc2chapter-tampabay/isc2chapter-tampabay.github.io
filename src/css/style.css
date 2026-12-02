@@ -3364,6 +3364,7 @@ button.event-meta-link:hover {
 .native-field input[type="text"],
 .native-field input[type="email"],
 .native-field input[type="url"],
+.native-field input[type="tel"],
 .native-field select,
 .native-field textarea {
   width: 100%;
@@ -5188,6 +5189,7 @@ button.schedule-step .schedule-label {
 [data-theme="dark"] .native-field input[type="text"],
 [data-theme="dark"] .native-field input[type="email"],
 [data-theme="dark"] .native-field input[type="url"],
+[data-theme="dark"] .native-field input[type="tel"],
 [data-theme="dark"] .native-field select,
 [data-theme="dark"] .native-field textarea,
 [data-theme="dark"] .subscribe-form input[type="email"],

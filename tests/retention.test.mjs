@@ -28,15 +28,18 @@ test('retention deletes only expired records and clears notes after the event en
         db.sqlite.prepare(`INSERT INTO ${table} (id,name,email,${typeColumn},status,created_at,archived_at) VALUES (?,?,?,?,?,?,?)`).run(id,'Person',`${id}@example.org`,table === 'mentorship_requests' ? 'mentor' : 'Volunteer',status,'2020-01-01',archived_at);
       }
     }
+    for (const [id, status, archived_at] of [['old','archived','2025-01-01'],['recent','archived','2026-11-01'],['active','new',null],['unknown','archived',null]]) {
+      db.sqlite.prepare('INSERT INTO sponsor_inquiries (id,company,name,email,tier,status,created_at,archived_at) VALUES (?,?,?,?,?,?,?,?)').run(id,'Company','Person',`${id}@example.org`,'supporter',status,'2020-01-01',archived_at);
+    }
     const plan = buildRetentionPlan(approved, '2026-12-01');
     const counts = plan.counts.map(({ sql }) => db.sqlite.prepare(sql).get().count);
-    assert.deepEqual(counts, [2,1,1,1]);
+    assert.deepEqual(counts, [2,1,1,1,1]);
     db.sqlite.exec(plan.cleanupSql);
     assert.deepEqual(db.sqlite.prepare('SELECT id FROM rsvps ORDER BY id').all().map(row => row.id), ['future','notes','ongoing','recent']);
     assert.equal(db.sqlite.prepare("SELECT notes FROM rsvps WHERE id='notes'").get().notes, null);
     assert.equal(db.sqlite.prepare("SELECT notes FROM rsvps WHERE id='future'").get().notes, 'Accommodation details');
     assert.equal(db.sqlite.prepare("SELECT notes FROM rsvps WHERE id='ongoing'").get().notes, 'Accommodation details');
-    for (const table of ['mentorship_requests','volunteer_applications']) {
+    for (const table of ['mentorship_requests','volunteer_applications','sponsor_inquiries']) {
       assert.deepEqual(db.sqlite.prepare(`SELECT id FROM ${table} ORDER BY id`).all().map(row => row.id), ['active','recent','unknown']);
     }
   } finally { db.close(); }

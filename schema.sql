@@ -117,6 +117,20 @@ CREATE TABLE IF NOT EXISTS form_rate_limits (
 CREATE INDEX IF NOT EXISTS idx_form_rate_limits_expiry ON form_rate_limits(expires_at);
 
 -- Mentorship Program Requests
+-- Sponsorship interest submitted from the /sponsorship/ page
+CREATE TABLE IF NOT EXISTS sponsor_inquiries (
+  id TEXT PRIMARY KEY,
+  company TEXT NOT NULL,
+  name TEXT NOT NULL,
+  email TEXT NOT NULL,
+  phone TEXT,
+  tier TEXT NOT NULL CHECK (tier IN ('sustaining', 'supporter', 'not_sure')),
+  message TEXT,
+  status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new', 'contacted', 'archived')),
+  archived_at TEXT,
+  created_at TEXT DEFAULT (datetime('now'))
+);
+
 CREATE TABLE IF NOT EXISTS mentorship_requests (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL,

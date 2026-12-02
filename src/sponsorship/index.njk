@@ -110,15 +110,65 @@ layout: base.njk
           </ul>
         </div>
       </div>
-      <p class="pricing-terms">Sponsorships run for 12 months from payment and renew annually.</p>
+      <p class="pricing-terms">Sponsorships run for 12 months from payment and renew annually. <a href="#sponsor-inquiry">Send a sponsorship inquiry →</a></p>
     </div>
   </section>
 
-  <!-- Contact -->
-  <section class="content-section">
-    <div class="container" style="text-align:center;max-width:680px;">
-      <span class="section-label">Get Started</span>
-      <h2>Contact Us</h2>
-      <p>For sponsorship inquiries, contact chapter Treasurer David Chen at: <a href="mailto:d.chen@isc2chapter-tampabay.org">d.chen@isc2chapter-tampabay.org</a></p>
+  <!-- Sponsorship Interest Form -->
+  <section class="content-section" id="sponsor-inquiry">
+    <div class="container" style="max-width:760px;">
+      <div style="text-align:center;">
+        <span class="section-label">Get Started</span>
+        <h2>Become a Sponsor</h2>
+        <p>Tell us a little about your organization and a chapter officer will follow up with next steps.</p>
+      </div>
+
+      <div class="native-form-card">
+        <form id="sponsor-inquiry-form" class="native-form" data-endpoint="/api/sponsor-inquiries" novalidate>
+          <div class="native-form-row">
+            <div class="native-field">
+              <label for="sp-company">Company or Organization *</label>
+              <input type="text" id="sp-company" name="company" maxlength="160" autocomplete="organization" required placeholder="Acme Security">
+            </div>
+            <div class="native-field">
+              <label for="sp-tier">Sponsorship Interest *</label>
+              <select id="sp-tier" name="tier" required>
+                <option value="sustaining">Sustaining Partner: $2,000/yr</option>
+                <option value="supporter">Supporter: $500/yr</option>
+                <option value="not_sure">Not sure yet</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="native-form-row">
+            <div class="native-field">
+              <label for="sp-name">Contact Name *</label>
+              <input type="text" id="sp-name" name="name" maxlength="120" autocomplete="name" required placeholder="Jane Doe">
+            </div>
+            <div class="native-field">
+              <label for="sp-email">Email Address *</label>
+              <input type="email" id="sp-email" name="email" maxlength="254" autocomplete="email" required placeholder="jane@company.com">
+            </div>
+          </div>
+
+          <div class="native-field">
+            <label for="sp-phone">Phone <span class="field-opt">(optional)</span></label>
+            <input type="tel" id="sp-phone" name="phone" maxlength="40" autocomplete="tel" placeholder="(813) 555-0100">
+          </div>
+
+          <div class="native-field">
+            <label for="sp-message">Anything We Should Know? <span class="field-opt">(optional)</span></label>
+            <textarea id="sp-message" name="message" maxlength="2000" rows="4" placeholder="Goals for the sponsorship, timing, questions about benefits, or a specific meeting you would like to support."></textarea>
+          </div>
+
+          {% include "form-privacy.njk" %}
+          <div class="cf-turnstile" data-sitekey="{{ site.turnstile.siteKey }}" data-size="flexible"></div>
+          <p class="subscribe-feedback" role="status" aria-live="polite"></p>
+
+          <div class="native-form-actions native-form-actions--start">
+            <button type="submit" class="btn">Send Sponsorship Inquiry</button>
+          </div>
+        </form>
+      </div>
     </div>
   </section>
