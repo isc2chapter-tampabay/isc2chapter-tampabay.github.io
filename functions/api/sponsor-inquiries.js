@@ -40,7 +40,9 @@ export async function onRequestPost(context) {
       .bind(crypto.randomUUID(), company, name, email, phone, tier, message, email).run();
     // Alert officers only for a new inquiry, without delaying the response
     if (result?.meta?.changes) {
-      const alert = notifyOfficersOfSponsorInquiry(context.env, { company, tier }, new URL(context.request.url).origin);
+      // Logs only the outcome, never the inquiry's contents
+      const alert = notifyOfficersOfSponsorInquiry(context.env, { company, tier }, new URL(context.request.url).origin)
+        .then((status) => console.log(`Officer sponsor alert: ${status}`));
       if (typeof context.waitUntil === "function") context.waitUntil(alert);
       else await alert;
     }
