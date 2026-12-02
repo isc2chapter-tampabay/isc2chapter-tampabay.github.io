@@ -4382,6 +4382,15 @@ body {
   color: var(--mag-body);
   margin-bottom: 14px;
 }
+.mag-lead-more {
+  color: var(--mag-accent);
+  font-weight: 600;
+  white-space: nowrap;
+}
+/* Phone-only membership nudge under the RSVP button */
+.mag-join-line {
+  display: none;
+}
 .mag-logistics-note {
   display: flex;
   align-items: flex-start;
@@ -5285,6 +5294,40 @@ button.schedule-step .schedule-label {
     width: 100%;
     min-height: 44px;
   }
+
+  /* Phones: date, title, RSVP and join fit on the first screen; details follow */
+  .mag-hero { padding: 16px 0 32px; }
+  .mag-feature-grid { gap: 16px; }
+  .mag-poster-col { display: contents; }
+  .mag-poster-frame { order: 1; }
+  .mag-content-col { order: 2; display: flex; flex-direction: column; }
+  .mag-chapter-card { order: 3; }
+  .mag-poster-frame--editorial { min-height: 0; }
+  .mag-poster-frame--editorial .mag-poster-overlay { padding: 14px 16px; gap: 12px; }
+  .mag-poster-frame--editorial .mag-poster-kicker,
+  .mag-poster-frame--editorial .mag-poster-headline { display: none; }
+  .mag-flyer-img { max-height: 150px; }
+  .mag-content-col > .mag-kicker { order: 1; }
+  .mag-content-col > .mag-title { order: 2; font-size: 1.6rem; margin-bottom: 10px; }
+  .mag-content-col > .mag-meta-row { order: 3; flex-direction: column; gap: 6px; }
+  .mag-content-col > .mag-actions { order: 4; margin-bottom: 18px; }
+  .mag-content-col > .mag-lead { order: 5; }
+  .mag-content-col > .mag-logistics-note { order: 6; }
+  .mag-content-col > .mag-speakers-block { order: 7; }
+  .mag-content-col > .mag-sponsors-bar { order: 8; }
+  .mag-actions .js-open-rsvp { order: 1; }
+  .mag-join-line {
+    display: block;
+    order: 2;
+    width: 100%;
+    margin: 0 0 4px;
+    text-align: center;
+    font-size: .88rem;
+    color: var(--mag-muted);
+  }
+  .mag-join-line a { color: var(--mag-accent); font-weight: 700; }
+  .mag-actions > :not(.js-open-rsvp):not(.mag-join-line) { order: 3; }
+  .mag-actions .btn-outline-pill { width: auto; flex: 1 1 0; padding-left: 12px !important; padding-right: 12px !important; }
   .ribbon-divider { display: none; }
   .chapter-ribbon-stats { gap: 8px 16px; }
   .footer-bottom-inner { justify-content: center; text-align: center; }

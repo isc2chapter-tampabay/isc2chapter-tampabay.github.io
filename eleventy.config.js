@@ -10,6 +10,16 @@ module.exports = function (eleventyConfig) {
   eleventyConfig.addPassthroughCopy("src/js");
 
   // Sort events chronologically (earliest first)
+  // Short preview for the home page; the full text lives on the events page
+  function excerpt(text, max = 140) {
+    const t = String(text || "").replace(/\s+/g, " ").trim();
+    if (t.length <= max) return t;
+    const cut = t.slice(0, max + 1);
+    const at = cut.lastIndexOf(" ");
+    return cut.slice(0, at > max * 0.6 ? at : max).replace(/[\s,;:.!?-]+$/, "") + "\u2026";
+  }
+  eleventyConfig.addFilter("excerpt", excerpt);
+
   eleventyConfig.addFilter("sortByDate", (events) => {
     return [...(events || [])].sort((a, b) => a.date.localeCompare(b.date));
   });
