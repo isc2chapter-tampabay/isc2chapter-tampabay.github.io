@@ -43,6 +43,8 @@ const BULK_FIELDS = {
   start_time: time,
   end_time: time,
   cpe_credits: optionalText,
+  members_only: flag,
+  food: optionalText,
   parking_info: optionalText,
 };
 const MAX_BULK = 200;
@@ -109,12 +111,14 @@ async function syncEventPresentations(DB, eventId, eventTitle, eventDate, items)
       keptIds.add(item.id);
       await DB.prepare(
         `UPDATE presentations
-         SET title=?, speaker=?, linkedin=?, date=?, event=?, event_id=?, sort_order=?,
+         SET title=?, speaker=?, speaker_role=CASE WHEN ? THEN ? ELSE speaker_role END, linkedin=?, date=?, event=?, event_id=?, sort_order=?,
              description=?, slides=?, video=?, image=?, tags=?, updated_at=datetime('now')
          WHERE id=?`
       ).bind(
         item.title.trim(),
         (item.speaker || "").trim(),
+        item.speakerRole !== undefined ? 1 : 0,
+        optionalText(item.speakerRole) ?? null,
         item.linkedin || null,
         eventDate,
         eventTitle,
@@ -132,12 +136,13 @@ async function syncEventPresentations(DB, eventId, eventTitle, eventDate, items)
       keptIds.add(presId);
       await DB.prepare(
         `INSERT INTO presentations
-         (id, title, speaker, linkedin, date, event, event_id, sort_order, description, slides, video, image, tags)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+         (id, title, speaker, speaker_role, linkedin, date, event, event_id, sort_order, description, slides, video, image, tags)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       ).bind(
         presId,
         item.title.trim(),
         (item.speaker || "").trim(),
+        optionalText(item.speakerRole) ?? null,
         item.linkedin || null,
         eventDate,
         eventTitle,
@@ -236,8 +241,8 @@ export async function onRequestPost(context) {
   const id = generateId();
 
   await DB.prepare(
-    `INSERT INTO events (id, title, date, end_date, start_time, end_time, location, type, description, url, image, cpe_credits, parking_info, rsvp_enabled, is_external, host_org, cost, register_url, hidden)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    `INSERT INTO events (id, title, date, end_date, start_time, end_time, location, type, description, url, image, cpe_credits, parking_info, rsvp_enabled, is_external, host_org, cost, register_url, hidden, members_only, food)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).bind(
     id,
     body.title,
@@ -257,7 +262,9 @@ export async function onRequestPost(context) {
     body.hostOrg || body.host_org || null,
     body.cost || null,
     body.registerUrl || body.register_url || null,
-    hiddenValue(body) ?? 0
+    hiddenValue(body) ?? 0,
+    body.membersOnly ? 1 : 0,
+    optionalText(body.food) ?? null
   ).run();
 
   if (Array.isArray(body.sponsorIds)) {
@@ -318,6 +325,8 @@ export async function onRequestPut(context) {
          cost=CASE WHEN ? THEN ? ELSE cost END,
          register_url=CASE WHEN ? THEN ? ELSE register_url END,
          hidden=COALESCE(?, hidden),
+         members_only=COALESCE(?, members_only),
+         food=CASE WHEN ? THEN ? ELSE food END,
          updated_at=datetime('now')
      WHERE id=?`
   ).bind(
@@ -342,6 +351,9 @@ export async function onRequestPut(context) {
     registerUrl !== undefined ? 1 : 0,
     registerUrl || null,
     hiddenValue(body),
+    typeof body.membersOnly === "boolean" ? (body.membersOnly ? 1 : 0) : null,
+    body.food !== undefined ? 1 : 0,
+    optionalText(body.food) ?? null,
     body.id
   ).run();
 

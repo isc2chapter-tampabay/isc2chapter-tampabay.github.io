@@ -40,6 +40,8 @@ export async function onRequestGet(context) {
   );
 }
 
+const roleText = (v) => (typeof v === "string" ? v.trim() || null : null);
+
 export async function onRequestPost(context) {
   const { DB } = context.env;
   const body = await context.request.json();
@@ -52,12 +54,13 @@ export async function onRequestPost(context) {
       : 0;
 
   await DB.prepare(
-    `INSERT INTO presentations (id, title, speaker, linkedin, date, event, event_id, sort_order, description, slides, video, image, tags)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    `INSERT INTO presentations (id, title, speaker, speaker_role, linkedin, date, event, event_id, sort_order, description, slides, video, image, tags)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).bind(
     id,
     body.title,
     body.speaker || "",
+    roleText(body.speakerRole) ?? null,
     body.linkedin || null,
     body.date,
     body.event,
@@ -88,11 +91,14 @@ export async function onRequestPut(context) {
 
   await DB.prepare(
     `UPDATE presentations
-     SET title=?, speaker=?, linkedin=?, date=?, event=?, event_id=?, sort_order=?, description=?, slides=?, video=?, image=?, tags=?, updated_at=datetime('now')
+     SET title=?, speaker=?, speaker_role=CASE WHEN ? THEN ? ELSE speaker_role END, linkedin=?, date=?, event=?, event_id=?, sort_order=?, description=?, slides=?, video=?, image=?, tags=?, updated_at=datetime('now')
      WHERE id=?`
   ).bind(
     body.title,
     body.speaker || "",
+    // Only change the speaker title when the form sent one
+    body.speakerRole !== undefined ? 1 : 0,
+    roleText(body.speakerRole) ?? null,
     body.linkedin || null,
     body.date,
     body.event,

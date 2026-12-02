@@ -73,6 +73,14 @@ function absolute(url, origin) {
   }
 }
 
+// First sentence if it is short enough, otherwise a clipped preview
+function shortSummary(text, max = 140) {
+  const t = String(text || "").trim().replace(/\s+/g, " ");
+  if (t.length <= max) return t;
+  const first = t.match(/^.+?[.!?](?=\s|$)/);
+  return first && first[0].length <= max ? first[0] : clip(t, max);
+}
+
 const link = (label, url) => (url ? `[${plain(label)}](${url})` : plain(label));
 
 export function buildEventMessage(ev, origin) {
@@ -83,32 +91,37 @@ export function buildEventMessage(ev, origin) {
     ? absolute(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(location)}`)
     : null;
 
-  // Key facts as short icon lines; Discord has no field that is this compact
+  // Key facts first as short icon lines, so the date and place lead on a phone
   const facts = [
     `🗓️ ${whenLine(ev)}`,
     `📍 ${link(location || "Location TBA", mapUrl)}`,
   ];
+  if (ev.parking_info) facts.push(`🅿️ ${plain(clip(ev.parking_info, 200))}`);
   if (isExt) {
     facts.push(`🏢 Hosted by ${plain(ev.host_org) || "a community partner"}`);
     facts.push(`💵 ${plain(costText(ev.cost))}`);
-  } else if (ev.cpe_credits) {
-    facts.push(`🎓 ${plain(ev.cpe_credits)}`);
+  } else {
+    facts.push(ev.members_only ? "🔒 **Members only**" : "🎟️ **Free** for members and guests");
+    if (ev.cpe_credits) facts.push(`🎓 ${plain(ev.cpe_credits)}`);
   }
+  if (ev.food) facts.push(`🍽️ ${plain(clip(ev.food, 200))}`);
 
   const register = isExt ? absolute(ev.register_url || ev.url, origin) : null;
   const cta = isExt
     ? (register ? `**[Register with the host](${register})**` : `**[Details](${eventsPage})**`)
     : (ev.rsvp_enabled ? `**[RSVP on our site](${eventsPage})**` : `**[Details](${eventsPage})**`);
 
-  const summary = clip(ev.description, 280);
-  const description = [summary, facts.join("\n"), cta].filter(Boolean).join("\n\n");
+  const description = [facts.join("\n"), shortSummary(ev.description), cta].filter(Boolean).join("\n\n");
 
   const fields = [];
   const speakers = (ev.presentations || []).filter((p) => p && p.title);
   if (speakers.length) {
     fields.push({
       name: speakers.length === 1 ? "Speaker" : "Speakers",
-      value: clip(speakers.map((p) => `**${plain(p.speaker) || "TBA"}**\n${plain(p.title)}`).join("\n\n"), 1024),
+      value: clip(speakers.map((p) => {
+        const role = plain(p.speaker_role);
+        return `**${plain(p.speaker) || "TBA"}**${role ? `, ${role}` : ""}\n${plain(p.title)}`;
+      }).join("\n\n"), 1024),
     });
   }
   const sponsors = (ev.sponsors || []).filter((sp) => sp && sp.name);
@@ -134,7 +147,7 @@ export function buildEventMessage(ev, origin) {
       thumbnail: image ? { url: image } : undefined,
       footer: isExt
         ? { text: "Not an ISC2 Tampa Bay event. Listed for awareness only, not an endorsement." }
-        : { text: "ISC2 Tampa Bay Chapter · Members and guests welcome" },
+        : { text: ev.members_only ? "ISC2 Tampa Bay Chapter · Members only" : "ISC2 Tampa Bay Chapter · Members and guests welcome" },
     }],
   };
 }

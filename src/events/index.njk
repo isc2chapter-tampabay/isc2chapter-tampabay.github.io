@@ -76,6 +76,9 @@ layout: base.njk
                       <p class="event-description">{{ event.description }}</p>
                     {% endif %}
                     <div class="event-meta">
+                      {% if event.membersOnly %}
+                        <span class="event-meta-pill event-meta-members">Members only</span>
+                      {% endif %}
                       {% if event.cpeCredits %}
                         <span class="event-meta-pill event-meta-cpe">{{ event.cpeCredits }}</span>
                       {% endif %}
@@ -134,6 +137,7 @@ layout: base.njk
                                     {% if pres.linkedin %}<a href="{{ pres.linkedin }}" target="_blank" rel="noopener">{{ pres.speaker }}</a>{% else %}{{ pres.speaker }}{% endif %}
                                   </div>
                                 {% endif %}
+                                {% if pres.speaker_role %}<div class="speaker-role">{{ pres.speaker_role }}</div>{% endif %}
                                 <div class="event-extra-talk">{{ pres.title }}</div>
                               </div>
                             </div>

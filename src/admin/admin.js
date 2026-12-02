@@ -497,6 +497,9 @@ function showEventForm(id) {
   const descInput = el('textarea', { name: 'description', placeholder: 'Event summary, networking details, food/gifts, open to guests, etc.' }, ev?.description || '');
   const urlInput = el('input', { name: 'url', type: 'url', value: ev?.url || '', placeholder: 'https://...' });
   const cpeInput = el('input', { name: 'cpeCredits', value: ev ? (ev.cpe_credits || '') : '4 CPEs', placeholder: 'e.g. 4 CPEs or 8 CPEs' });
+  const DEFAULT_FOOD = 'Breakfast and lunch included';
+  const foodInput = el('input', { name: 'food', value: ev ? (ev.food || '') : DEFAULT_FOOD, placeholder: 'e.g. Breakfast and lunch included' });
+  const membersOnlyCb = el('input', { type: 'checkbox', checked: Boolean(ev?.members_only) });
   const parkingInput = el('input', { name: 'parkingInfo', value: ev?.parking_info || '', placeholder: 'e.g. Free parking at Stetson Law Center; doors open at 9:30 AM' });
   const rsvpEnabledCb = el('input', { type: 'checkbox', checked: ev ? ev.rsvp_enabled !== 0 : true });
   const hiddenCb = el('input', { type: 'checkbox', checked: Boolean(ev?.hidden) });
@@ -532,6 +535,7 @@ function showEventForm(id) {
       typeSelect.value = 'community';
       rsvpEnabledCb.checked = false;
       if (cpeInput.value === '4 CPEs') cpeInput.value = '';
+      if (foodInput.value === DEFAULT_FOOD) foodInput.value = '';
     }
   });
   // Stubs only need a title and date; blank times and location are saved as TBA
@@ -551,6 +555,7 @@ function showEventForm(id) {
     id: p.id || null,
     title: p.title || '',
     speaker: p.speaker || '',
+    speakerRole: p.speaker_role || '',
     linkedin: p.linkedin || '',
     description: p.description || '',
     slides: p.slides || '',
@@ -576,6 +581,9 @@ function showEventForm(id) {
 
       const speakerNameInput = el('input', { value: draft.speaker, placeholder: 'Speaker full name (leave blank for chapter deck)' });
       speakerNameInput.addEventListener('input', () => { draft.speaker = speakerNameInput.value; });
+
+      const speakerRoleInput = el('input', { value: draft.speakerRole || '', placeholder: 'e.g. Principal Security Engineer, Acme Corp' });
+      speakerRoleInput.addEventListener('input', () => { draft.speakerRole = speakerRoleInput.value; });
 
       const linkedinInput = el('input', { type: 'url', value: draft.linkedin, placeholder: 'https://linkedin.com/in/...' });
       linkedinInput.addEventListener('input', () => { draft.linkedin = linkedinInput.value; });
@@ -646,8 +654,9 @@ function showEventForm(id) {
         formGroup('Talk / Resource Title *', talkTitleInput),
         formRow(
           formGroup('Speaker Name', speakerNameInput),
-          formGroup('Speaker LinkedIn URL', linkedinInput)
+          formGroup('Title & Company (optional)', speakerRoleInput)
         ),
+        formGroup('Speaker LinkedIn URL', linkedinInput),
         formGroup('Speaker Headshot', headshotField),
         formGroup('Abstract / Summary', abstractInput),
         formRow(
@@ -818,6 +827,11 @@ function showEventForm(id) {
         formGroup('External Event URL (optional)', urlInput, 'LinkedIn event, Eventbrite, BSides site, etc.')
       ),
       formGroup('Venue & Parking Tip (optional)', parkingInput, 'Helps first-time attendees know where to park and when doors open'),
+      formGroup('Food (optional)', foodInput, 'Shown in the Discord post. Leave blank if no food is provided.'),
+      el('div', { className: 'form-group' },
+        el('label', { className: 'form-checkbox' }, membersOnlyCb, 'Members only (not open to guests)'),
+        el('div', { className: 'form-hint' }, 'Chapter events are otherwise shown as free and open to members and guests.')
+      ),
       el('div', { className: 'form-group' },
         el('label', { className: 'form-checkbox' }, rsvpEnabledCb, 'Enable built-in RSVP form (captures attendee headcount + optional ISC2 ID for CPE reporting)')
       ),
@@ -841,7 +855,7 @@ function showEventForm(id) {
           onclick: () => {
             syncDraftWidgets();
             speakerDrafts.push({
-              id: null, title: '', speaker: '', linkedin: '', description: '', slides: '', video: '', image: '', tags: []
+              id: null, title: '', speaker: '', speakerRole: '', linkedin: '', description: '', slides: '', video: '', image: '', tags: []
             });
             renderSpeakerEditors();
           }
@@ -878,6 +892,7 @@ function showEventForm(id) {
         id: d.id || undefined,
         title: d.title.trim(),
         speaker: (d.speaker || '').trim(),
+        speakerRole: (d.speakerRole || '').trim() || null,
         linkedin: d.linkedin || null,
         description: d.description || null,
         slides: d.slides || null,
@@ -899,6 +914,8 @@ function showEventForm(id) {
       image: flyerUpload.getValue(),
       cpeCredits: cpeInput.value.trim() || null,
       parkingInfo: parkingInput.value.trim() || null,
+      food: foodInput.value.trim() || null,
+      membersOnly: membersOnlyCb.checked,
       rsvpEnabled: rsvpEnabledCb.checked,
       hidden: hiddenCb.checked,
       autoPostUpdate: !id && autoPostUpdateCb.checked,
@@ -1261,6 +1278,7 @@ function showPresentationForm(id) {
 
   const titleInput = el('input', { name: 'title', required: true, value: p?.title || '' });
   const speakerInput = el('input', { name: 'speaker', value: p?.speaker || '' });
+  const speakerRoleInput = el('input', { name: 'speakerRole', value: p?.speaker_role || '', placeholder: 'e.g. Principal Security Engineer, Acme Corp' });
   const linkedinInput = el('input', { name: 'linkedin', type: 'url', value: p?.linkedin || '' });
   const dateInput = el('input', { name: 'date', type: 'date', required: true, value: p?.date || '' });
   const eventInput = el('input', { name: 'event', required: true, value: p?.event || '' });
@@ -1296,6 +1314,7 @@ function showPresentationForm(id) {
       formGroup('Speaker', speakerInput),
       formGroup('LinkedIn URL', linkedinInput)
     ),
+    formGroup('Speaker Title & Company (optional)', speakerRoleInput),
     formRow(
       formGroup('Date *', dateInput),
       formGroup('Event Name *', eventInput)
@@ -1319,6 +1338,7 @@ function showPresentationForm(id) {
     const body = {
       title: titleInput.value.trim(),
       speaker: speakerInput.value.trim(),
+      speakerRole: speakerRoleInput.value.trim() || null,
       linkedin: linkedinInput.value.trim() || null,
       date: dateInput.value,
       event: eventInput.value.trim(),
