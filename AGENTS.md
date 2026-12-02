@@ -35,7 +35,9 @@ Eleventy v3 (Nunjucks, plain CSS) builds static pages. Cloudflare Pages Function
 
 ## Deployment
 
-Pushing to `main` deploys to production through `.github/workflows/deploy.yml` (Cloudflare Pages project `isc2-tampa-bay-chapter`, domain `isc2chapter-tampabay.org`). There is no staging step, so do not push to `main` without approval.
+Pushing to `main` deploys to production through `.github/workflows/deploy.yml` (Cloudflare Pages project `isc2-tampa-bay-chapter`, domain `isc2chapter-tampabay.org`). Do not push to `main` without approval.
+
+Pushing to the `preview` branch deploys a preview at `preview.isc2chapter-tampabay.org`, which is limited to chapter admins by Cloudflare Access. The preview uses the live D1 database and R2 bucket, so admin edits made there change the live site, and migrations must still be applied to the live database first. The preview environment has no Discord, Turnstile, or Mailchimp secrets, so Discord posts and public forms are disabled there.
 
 ## Conventions
 
