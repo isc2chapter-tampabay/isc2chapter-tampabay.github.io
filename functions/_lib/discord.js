@@ -152,20 +152,38 @@ export function buildEventMessage(ev, origin) {
   };
 }
 
-// Returns "posted", "hidden", "not_configured", or "failed". Never throws.
-export async function postEventToDiscord(env, ev, origin) {
-  if (!ev || ev.hidden) return "hidden";
-  const webhook = String(env.DISCORD_WEBHOOK_URL || "").trim();
-  if (!WEBHOOK_RE.test(webhook)) return "not_configured";
+// Every configured channel: DISCORD_WEBHOOK_URL and DISCORD_WEBHOOK_URL_2,
+// each of which may also hold several URLs separated by commas or spaces
+function discordWebhooks(env) {
+  const urls = [env.DISCORD_WEBHOOK_URL, env.DISCORD_WEBHOOK_URL_2]
+    .flatMap((v) => String(v || "").split(/[\s,]+/))
+    .filter((u) => WEBHOOK_RE.test(u));
+  return [...new Set(urls)];
+}
+
+async function sendToWebhook(webhook, body) {
   try {
     const res = await fetch(webhook, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(buildEventMessage(ev, origin)),
+      body,
       signal: AbortSignal.timeout(8000),
     });
-    return res.ok ? "posted" : "failed";
+    return res.ok;
   } catch {
-    return "failed";
+    return false;
   }
+}
+
+// Returns "posted" (every channel), "partial" (some), "failed" (none),
+// "not_configured" or "hidden"
+export async function postEventToDiscord(env, ev, origin) {
+  if (!ev || ev.hidden) return "hidden";
+  const webhooks = discordWebhooks(env);
+  if (!webhooks.length) return "not_configured";
+  const body = JSON.stringify(buildEventMessage(ev, origin));
+  const results = await Promise.all(webhooks.map((w) => sendToWebhook(w, body)));
+  const sent = results.filter(Boolean).length;
+  if (sent === results.length) return "posted";
+  return sent ? "partial" : "failed";
 }
