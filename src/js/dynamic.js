@@ -647,7 +647,7 @@
                     el('span', { className: 'mag-pill mag-pill--glass' }, 'Est. 2011')
                   ),
                   el('div', { className: 'mag-poster-caption' },
-                    el('div', { className: 'mag-poster-kicker' }, 'WEST-CENTRAL FLORIDA'),
+                    el('div', { className: 'mag-poster-kicker' }, 'TAMPA BAY'),
                     el('div', { className: 'mag-poster-headline' }, "Connecting Tampa Bay's InfoSec Community")
                   )
                 )
@@ -695,7 +695,7 @@
 
         const chapterCard = el('div', { className: 'mag-chapter-card', 'aria-label': 'Chapter at a glance' },
           el('div', { className: 'mag-chapter-stats' },
-            el('div', { className: 'mag-stat' }, el('strong', null, '300+'), el('span', null, 'Active Members')),
+            el('div', { className: 'mag-stat' }, el('strong', null, '375+'), el('span', null, 'Active Members')),
             el('div', { className: 'mag-stat' }, el('strong', null, 'Est. 2011'), el('span', null, '1st ISC2 Chapter')),
             el('div', { className: 'mag-stat' }, el('strong', null, '$20 / yr'), el('span', null, 'Annual Dues'))
           ),

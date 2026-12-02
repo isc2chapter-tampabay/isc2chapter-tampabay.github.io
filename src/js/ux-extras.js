@@ -443,7 +443,7 @@
 
     if (lower === 'uptime' || lower === 'about') {
       appendCliLine(outputEl, 'ISC2 Tampa Bay Chapter | Est. 2011 | 1st ISC2 Chapter Ever Created', 'cli-line--green');
-      appendCliLine(outputEl, 'Members: 300+ active practitioners | Tax Status: 501(c)(3) Nonprofit');
+      appendCliLine(outputEl, 'Members: 375+ active practitioners | Tax Status: 501(c)(3) Nonprofit');
       appendCliLine(outputEl, 'Annual Dues: $20/yr | Official host of BSides Tampa');
       return;
     }
