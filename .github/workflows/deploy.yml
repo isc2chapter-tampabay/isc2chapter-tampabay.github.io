@@ -1,12 +1,14 @@
+# main deploys to production (isc2chapter-tampabay.org).
+# preview deploys to the preview branch alias, served at preview.isc2chapter-tampabay.org.
 name: Deploy to Cloudflare Pages
 
 on:
   push:
-    branches: [main]
+    branches: [main, preview]
   workflow_dispatch:
 
 concurrency:
-  group: pages
+  group: pages-${{ github.ref_name }}
   cancel-in-progress: false
 
 jobs:
@@ -22,7 +24,7 @@ jobs:
       - run: npx @11ty/eleventy
         env:
           API_URL: https://isc2-tampa-bay-chapter.pages.dev
-      - run: npx wrangler@3 pages deploy _site --project-name=isc2-tampa-bay-chapter
+      - run: npx wrangler@3 pages deploy _site --project-name=isc2-tampa-bay-chapter --branch=${{ github.ref_name }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

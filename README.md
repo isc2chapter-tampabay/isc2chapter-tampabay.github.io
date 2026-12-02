@@ -86,6 +86,8 @@ If `CF_ACCESS_TEAM_DOMAIN` or `CF_ACCESS_AUD` is missing in a deployed environme
 
 Pushing to `main` runs `.github/workflows/deploy.yml`, which builds the site and deploys it to Cloudflare Pages.
 
+Pushing to the `preview` branch deploys the same way to a preview at `preview.isc2chapter-tampabay.org` (chapter admins only, through Cloudflare Access). The preview reads and writes the live database and uploads, so treat edits in its `/admin` as real. Discord posts, RSVP, and newsletter signup are disabled there because the preview environment has none of those secrets.
+
 Database changes are not applied automatically. The full schema is in `schema.sql`, with incremental changes in `migrations/`. Update both when the schema changes, and apply the migration before deploying code that depends on it:
 
 ```sh
