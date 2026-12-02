@@ -1552,6 +1552,30 @@ a.event-meta-link:hover {
   margin-bottom: 20px;
 }
 .pricing-card .btn { margin-top: 20px; }
+.pricing-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 24px;
+  max-width: 920px;
+  margin: 0 auto;
+  align-items: start;
+}
+.pricing-grid .pricing-card {
+  max-width: none;
+  margin: 0;
+}
+.pricing-card:not(.pricing-card--featured) {
+  border-color: var(--border);
+}
+.pricing-card .benefits-check {
+  text-align: left;
+}
+.pricing-terms {
+  text-align: center;
+  margin: 24px auto 0;
+  font-size: .92rem;
+  color: var(--muted-text);
+}
 
 /* ---------- Benefits Checkmarks ---------- */
 .benefits-check {
@@ -5639,4 +5663,17 @@ button.schedule-step .schedule-label {
   .split-section {
     padding: 40px 0;
   }
+}
+
+/* Sponsorship tiers: highlight the Sustaining Partner card in both themes */
+.pricing-card.pricing-card--featured,
+[data-theme="dark"] .pricing-card.pricing-card--featured {
+  border: 2px solid var(--green);
+}
+.benefits-check li.benefits-intro {
+  padding-left: 0;
+  font-weight: 700;
+}
+.benefits-check li.benefits-intro::before {
+  content: none;
 }
