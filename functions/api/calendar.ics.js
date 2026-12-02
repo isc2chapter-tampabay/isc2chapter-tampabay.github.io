@@ -1,4 +1,4 @@
-// Subscribable iCalendar (.ics) feed of all ISC2 Tampa Bay Chapter events
+// Subscribable iCalendar (.ics) feeds: chapter events by default, or other groups' events with ?feed=community
 
 const TIME_RE = /^(\d{1,2})(?::(\d{2}))?\s*(AM|PM)$/i;
 
@@ -40,16 +40,19 @@ function icsEscape(str) {
 
 export async function onRequestGet(context) {
   const { DB } = context.env;
+  const community = new URL(context.request.url).searchParams.get("feed") === "community";
   const { results: events } = await DB.prepare(
-    "SELECT * FROM events WHERE hidden = 0 ORDER BY date ASC"
-  ).all();
+    "SELECT * FROM events WHERE hidden = 0 AND is_external = ? ORDER BY date ASC"
+  ).bind(community ? 1 : 0).all();
 
   const nowUtc = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//ISC2 Tampa Bay Chapter//Events Calendar//EN",
-    "X-WR-CALNAME:ISC2 Tampa Bay Chapter Events",
+    community
+      ? "PRODID:-//ISC2 Tampa Bay Chapter//Community Calendar//EN"
+      : "PRODID:-//ISC2 Tampa Bay Chapter//Events Calendar//EN",
+    community ? "X-WR-CALNAME:Tampa Bay Security Community Events" : "X-WR-CALNAME:ISC2 Tampa Bay Chapter Events",
     "X-WR-TIMEZONE:America/New_York",
     "CALSCALE:GREGORIAN",
     "METHOD:PUBLISH"
@@ -95,7 +98,7 @@ export async function onRequestGet(context) {
   return new Response(lines.join("\r\n"), {
     headers: {
       "Content-Type": "text/calendar; charset=utf-8",
-      "Content-Disposition": 'inline; filename="isc2-tampa-bay-events.ics"',
+      "Content-Disposition": `inline; filename="${community ? "tampa-bay-community-events" : "isc2-tampa-bay-events"}.ics"`,
       "Cache-Control": "public, max-age=1800"
     }
   });

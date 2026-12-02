@@ -30,6 +30,7 @@ module.exports = async function () {
           hostOrg: e.host_org || e.hostOrg || null,
           cost: e.cost || null,
           membersOnly: Boolean(e.members_only || e.membersOnly),
+          showOnHome: Boolean(e.show_on_home || e.showOnHome),
           food: e.food || null,
           registerUrl: e.register_url || e.registerUrl || null,
           presentations: Array.isArray(e.presentations) ? e.presentations : [],

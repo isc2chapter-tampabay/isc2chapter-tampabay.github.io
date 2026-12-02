@@ -168,7 +168,8 @@
   // ── 5. Quick Jump Command Palette (Cmd+K / Ctrl+K) ──
   var BASE_COMMANDS = [
     { group: 'Navigate', label: 'Home', meta: '/', keywords: 'home start index', url: '/' },
-    { group: 'Navigate', label: 'Upcoming & Past Events', meta: '/events/', keywords: 'events meetings calendar rsvp', url: '/events/' },
+    { group: 'Navigate', label: 'Chapter Events', meta: '/events/', keywords: 'events meetings calendar rsvp', url: '/events/' },
+    { group: 'Navigate', label: 'Community Calendar', meta: '/events/community/', keywords: 'community calendar meetups conferences other groups external', url: '/events/community/' },
     { group: 'Navigate', label: 'News & Updates', meta: '/updates/', keywords: 'news updates announcements dispatch', url: '/updates/' },
     { group: 'Navigate', label: 'Past Talks & Slides', meta: '/resources/', keywords: 'slides decks talks presentations recordings', url: '/resources/' },
     { group: 'Navigate', label: 'CPE Credit Guide', meta: '/cpe/', keywords: 'cpe credits group a cissp sscp cc', url: '/cpe/' },
@@ -207,7 +208,7 @@
           label: ev.title,
           meta: ev.date || 'Event',
           keywords: [ev.title, ev.location, ev.host_org, ev.date].filter(Boolean).join(' ').toLowerCase(),
-          url: ev.is_external && ev.url ? ev.url : '/events/',
+          url: ev.is_external ? (ev.url || '/events/community/') : '/events/',
           external: Boolean(ev.is_external && ev.url)
         });
       });

@@ -44,6 +44,7 @@ const BULK_FIELDS = {
   end_time: time,
   cpe_credits: optionalText,
   members_only: flag,
+  show_on_home: flag,
   food: optionalText,
   parking_info: optionalText,
 };
@@ -241,8 +242,8 @@ export async function onRequestPost(context) {
   const id = generateId();
 
   await DB.prepare(
-    `INSERT INTO events (id, title, date, end_date, start_time, end_time, location, type, description, url, image, cpe_credits, parking_info, rsvp_enabled, is_external, host_org, cost, register_url, hidden, members_only, food)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    `INSERT INTO events (id, title, date, end_date, start_time, end_time, location, type, description, url, image, cpe_credits, parking_info, rsvp_enabled, is_external, host_org, cost, register_url, hidden, members_only, food, show_on_home)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).bind(
     id,
     body.title,
@@ -264,7 +265,8 @@ export async function onRequestPost(context) {
     body.registerUrl || body.register_url || null,
     hiddenValue(body) ?? 0,
     body.membersOnly ? 1 : 0,
-    optionalText(body.food) ?? null
+    optionalText(body.food) ?? null,
+    body.showOnHome ? 1 : 0
   ).run();
 
   if (Array.isArray(body.sponsorIds)) {
@@ -326,6 +328,7 @@ export async function onRequestPut(context) {
          register_url=CASE WHEN ? THEN ? ELSE register_url END,
          hidden=COALESCE(?, hidden),
          members_only=COALESCE(?, members_only),
+         show_on_home=COALESCE(?, show_on_home),
          food=CASE WHEN ? THEN ? ELSE food END,
          updated_at=datetime('now')
      WHERE id=?`
@@ -352,6 +355,7 @@ export async function onRequestPut(context) {
     registerUrl || null,
     hiddenValue(body),
     typeof body.membersOnly === "boolean" ? (body.membersOnly ? 1 : 0) : null,
+    typeof body.showOnHome === "boolean" ? (body.showOnHome ? 1 : 0) : null,
     body.food !== undefined ? 1 : 0,
     optionalText(body.food) ?? null,
     body.id

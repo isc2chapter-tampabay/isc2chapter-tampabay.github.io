@@ -1,6 +1,6 @@
 ---
 title: "Events"
-description: "Upcoming events, chapter meetings, speakers, sponsors, and past meeting resources from the ISC2 Tampa Bay Chapter."
+description: "Upcoming chapter meetings, speakers, sponsors, and past meeting resources from the ISC2 Tampa Bay Chapter."
 layout: base.njk
 ---
 
@@ -18,12 +18,9 @@ layout: base.njk
 
       {# ── Upcoming Official Chapter Events (soonest first) ── #}
       {% set chapterUpcoming = [] %}
-      {% set communityUpcoming = [] %}
       {% for event in events | sortByDate %}
         {% if event.date | isFuture %}
-          {% if event.isExternal %}
-            {% set communityUpcoming = (communityUpcoming.push(event), communityUpcoming) %}
-          {% else %}
+          {% if not event.isExternal %}
             {% set chapterUpcoming = (chapterUpcoming.push(event), chapterUpcoming) %}
           {% endif %}
         {% endif %}
@@ -173,87 +170,20 @@ layout: base.njk
         </div>
       {% endif %}
 
-      {# ── Around the Tampa Bay Community (External / Sister Group Events) ── #}
-      {% if communityUpcoming.length %}
-        <div class="community-events-block">
-          <span class="section-label" style="display:block;text-align:center;margin-top:48px;">Sister Groups &amp; Partners</span>
-          <h3 class="events-section-heading" style="margin-top:0;margin-bottom:8px;">Around the Tampa Bay Community</h3>
-          <p class="community-events-note">External events are listed for awareness only. A listing is not necessarily an endorsement, and hosts may or may not be affiliated with the ISC2 Tampa Bay Chapter. Please confirm dates, cost, and registration details with the host.</p>
-
-          {% for event in communityUpcoming %}
-            <div class="event-card event-card--external">
-              <div class="event-card-top">
-                <div class="event-date-group">
-                  <div class="event-date-badge">
-                    <span class="event-date-month">{{ event.date | dateMonth }}</span>
-                    <span class="event-date-day">{{ event.date | dateDay }}</span>
-                    <span class="event-date-dow">{{ event.date | dateDayOfWeek }}</span>
-                  </div>
-                  {% if event.endDate %}
-                    <span class="event-date-sep">-</span>
-                    <div class="event-date-badge">
-                      <span class="event-date-month">{{ event.endDate | dateMonth }}</span>
-                      <span class="event-date-day">{{ event.endDate | dateDay }}</span>
-                      <span class="event-date-dow">{{ event.endDate | dateDayOfWeek }}</span>
-                    </div>
-                  {% endif %}
-                </div>
-
-                {% if event.image %}
-                  {% if event.url %}
-                    <a href="{{ event.url }}" target="_blank" rel="noopener" class="external-event-logo-link"><img class="external-event-logo" src="{{ event.image }}" alt="{{ event.hostOrg or 'Host' }} logo" loading="lazy"></a>
-                  {% else %}
-                    <img class="external-event-logo" src="{{ event.image }}" alt="{{ event.hostOrg or 'Host' }} logo" loading="lazy">
-                  {% endif %}
-                {% endif %}
-
-                <div class="event-details">
-                  <div class="external-event-badges">
-                    {% set c = event | eventCost %}<span class="event-cost-pill event-cost-pill--{{ c.kind }}">{{ c.label }}</span>
-                    <span class="external-host-pill">Hosted by {{ event.hostOrg or "Community Partner" }}</span>
-                    <span class="external-unofficial-pill">Community Event</span>
-                  </div>
-                  <h3 class="event-title">{% if event.url %}<a href="{{ event.url }}" target="_blank" rel="noopener">{{ event.title }}</a>{% else %}{{ event.title }}{% endif %}</h3>
-                  {% if event.description %}
-                    <p class="event-description">{{ event.description }}</p>
-                  {% endif %}
-                  <div class="event-meta">
-                    <span class="event-meta-pill">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-                      {{ event | formatEventTime }}
-                    </span>
-                    <a href="https://www.google.com/maps/search/?api=1&query={{ event.location | urlencode }}" target="_blank" rel="noopener" class="event-meta-pill" title="Open in Google Maps">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>
-                      {{ event.location }}
-                    </a>
-                    {% if event.url %}
-                      <a href="{{ event.url }}" target="_blank" rel="noopener" class="event-meta-pill">Event Page ↗</a>
-                    {% endif %}
-                    <button type="button" class="event-meta-pill event-meta-cal event-meta-cal--dark js-add-to-cal"
-                      data-title="[Community] {{ event.title }}"
-                      data-date="{{ event.date }}"
-                      data-end-date="{{ event.endDate or '' }}"
-                      data-start-time="{{ event.startTime }}"
-                      data-end-time="{{ event.endTime }}"
-                      data-location="{{ event.location }}"
-                      data-description="Hosted by {{ event.hostOrg or 'Community Partner' }} (not an official ISC2 Tampa Bay event). {{ event.description or '' }} Listed for awareness only; not necessarily an endorsement, and the host may or may not be affiliated with the ISC2 Tampa Bay Chapter.">
-                      + Calendar
-                    </button>
-                  </div>
-                  {% if event.registerUrl or event.url %}
-                    <a href="{{ event.registerUrl or event.url }}" target="_blank" rel="noopener" class="external-register-btn">Register with External Host ↗</a>
-                  {% endif %}
-                </div>
-              </div>
-            </div>
-          {% endfor %}
+      {# ── Pointer to the separate Community Calendar ── #}
+      <div class="community-cal-callout">
+        <div>
+          <span class="section-label">Sister Groups &amp; Partners</span>
+          <h3>Looking for other local security events?</h3>
+          <p>Meetups, conferences, and trainings hosted by other Tampa Bay groups are on our separate Community Calendar.</p>
         </div>
-      {% endif %}
+        <a href="/events/community/" class="btn btn-outline">Community Calendar →</a>
+      </div>
 
       {# ── Past Events ── #}
       {% set hasPast = false %}
       {% for event in events %}
-        {% if not (event.date | isFuture) %}
+        {% if not (event.date | isFuture) and not event.isExternal %}
           {% set hasPast = true %}
         {% endif %}
       {% endfor %}
@@ -263,7 +193,7 @@ layout: base.njk
         <h3 class="events-section-heading">Past Events</h3>
 
         {% for event in events | sortByDate | reverse %}
-          {% if not (event.date | isFuture) %}
+          {% if not (event.date | isFuture) and not event.isExternal %}
             <div class="event-card event-card--{{ event.type }} event-card--past">
               <div class="event-card-top">
                 <div class="event-date-group">
@@ -347,7 +277,7 @@ layout: base.njk
       {% endif %}
 
       <p class="events-footer-note">
-        Follow us on <a href="{{ site.social.linkedin }}" target="_blank" rel="noopener">LinkedIn</a> for the latest announcements, or <a href="/api/calendar.ics">subscribe to our chapter calendar (.ics)</a>.
+        Follow us on <a href="{{ site.social.linkedin }}" target="_blank" rel="noopener">LinkedIn</a> for the latest announcements, or <a href="/api/calendar.ics">subscribe to our chapter calendar (.ics)</a>. Events from other groups are on the <a href="/events/community/">Community Calendar</a>.
       </p>
 
     </div>

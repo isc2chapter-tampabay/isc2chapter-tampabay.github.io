@@ -3,9 +3,10 @@
     "label": "Events",
     "url": "/events/",
     "children": [
-      { "label": "Upcoming & Past Events", "url": "/events/" },
+      { "label": "Chapter Events", "url": "/events/" },
+      { "label": "Community Calendar", "url": "/events/community/" },
       { "label": "Past Talks & Slides", "url": "/resources/" },
-      { "label": "Subscribe to Calendar (.ics)", "url": "/api/calendar.ics" }
+      { "label": "Subscribe to Chapter Calendar (.ics)", "url": "/api/calendar.ics" }
     ]
   },
   { "label": "News & Updates", "url": "/updates/" },

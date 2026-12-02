@@ -9,7 +9,7 @@ layout: base.njk
   {% for event in events | sortByDate %}
     {% if event.date | isFuture %}
       {% if event.isExternal %}
-        {% set secondaryUpcoming = (secondaryUpcoming.push(event), secondaryUpcoming) %}
+        {% if event.showOnHome %}{% set secondaryUpcoming = (secondaryUpcoming.push(event), secondaryUpcoming) %}{% endif %}
       {% else %}
         {% if chapterUpcoming.length == 0 %}
           {% set chapterUpcoming = (chapterUpcoming.push(event), chapterUpcoming) %}

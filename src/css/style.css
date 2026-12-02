@@ -3490,6 +3490,32 @@ button.event-meta-link:hover {
   padding: 2px 8px;
   border-radius: 999px;
 }
+.community-cal-callout {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+  margin: 48px 0 8px;
+  padding: 24px 28px;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--accent-warm);
+  border-radius: var(--radius-xl);
+  background: var(--white);
+}
+.community-cal-callout h3 { margin: 6px 0; }
+.community-cal-callout p { margin: 0; color: var(--muted-text); max-width: 560px; }
+.community-empty {
+  text-align: center;
+  color: var(--muted-text);
+  margin: 32px 0;
+}
+[data-theme="dark"] .community-cal-callout {
+  background: var(--mag-surface-subtle);
+}
+[data-theme="dark"] .community-cal-callout p {
+  color: var(--mag-muted);
+}
 .community-events-note {
   text-align: center;
   max-width: 680px;

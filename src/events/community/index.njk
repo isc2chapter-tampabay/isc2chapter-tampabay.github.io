@@ -1,0 +1,103 @@
+---
+title: "Community Calendar"
+description: "Information security meetups, conferences, and trainings hosted by other Tampa Bay groups, listed for awareness."
+layout: base.njk
+---
+
+  <div class="page-header">
+    <div class="container">
+      <h1>Community Calendar</h1>
+      <p class="page-header-subtitle">Security meetups, conferences, and trainings hosted by other Tampa Bay groups.</p>
+    </div>
+  </div>
+
+  <section class="events-page">
+    <div class="container" id="community-events-dynamic">
+      <p class="community-events-note">These events are hosted by other organizations, not the ISC2 Tampa Bay Chapter. They are listed for awareness only. A listing is not necessarily an endorsement, and hosts may or may not be affiliated with our chapter. Please confirm dates, cost, and registration details with the host.</p>
+
+      {% set communityUpcoming = [] %}
+      {% for event in events | sortByDate %}
+        {% if event.isExternal and (event.date | isFuture) %}
+          {% set communityUpcoming = (communityUpcoming.push(event), communityUpcoming) %}
+        {% endif %}
+      {% endfor %}
+
+      {% if communityUpcoming.length %}
+        <div class="community-events-block">
+          {% for event in communityUpcoming %}
+            <div class="event-card event-card--external">
+              <div class="event-card-top">
+                <div class="event-date-group">
+                  <div class="event-date-badge">
+                    <span class="event-date-month">{{ event.date | dateMonth }}</span>
+                    <span class="event-date-day">{{ event.date | dateDay }}</span>
+                    <span class="event-date-dow">{{ event.date | dateDayOfWeek }}</span>
+                  </div>
+                  {% if event.endDate %}
+                    <span class="event-date-sep">-</span>
+                    <div class="event-date-badge">
+                      <span class="event-date-month">{{ event.endDate | dateMonth }}</span>
+                      <span class="event-date-day">{{ event.endDate | dateDay }}</span>
+                      <span class="event-date-dow">{{ event.endDate | dateDayOfWeek }}</span>
+                    </div>
+                  {% endif %}
+                </div>
+
+                {% if event.image %}
+                  {% if event.url %}
+                    <a href="{{ event.url }}" target="_blank" rel="noopener" class="external-event-logo-link"><img class="external-event-logo" src="{{ event.image }}" alt="{{ event.hostOrg or 'Host' }} logo" loading="lazy"></a>
+                  {% else %}
+                    <img class="external-event-logo" src="{{ event.image }}" alt="{{ event.hostOrg or 'Host' }} logo" loading="lazy">
+                  {% endif %}
+                {% endif %}
+
+                <div class="event-details">
+                  <div class="external-event-badges">
+                    {% set c = event | eventCost %}<span class="event-cost-pill event-cost-pill--{{ c.kind }}">{{ c.label }}</span>
+                    <span class="external-host-pill">Hosted by {{ event.hostOrg or "Community Partner" }}</span>
+                    <span class="external-unofficial-pill">Community Event</span>
+                  </div>
+                  <h3 class="event-title">{% if event.url %}<a href="{{ event.url }}" target="_blank" rel="noopener">{{ event.title }}</a>{% else %}{{ event.title }}{% endif %}</h3>
+                  {% if event.description %}
+                    <p class="event-description">{{ event.description }}</p>
+                  {% endif %}
+                  <div class="event-meta">
+                    <span class="event-meta-pill">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                      {{ event | formatEventTime }}
+                    </span>
+                    <a href="https://www.google.com/maps/search/?api=1&query={{ event.location | urlencode }}" target="_blank" rel="noopener" class="event-meta-pill" title="Open in Google Maps">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                      {{ event.location }}
+                    </a>
+                    {% if event.url %}
+                      <a href="{{ event.url }}" target="_blank" rel="noopener" class="event-meta-pill">Event Page ↗</a>
+                    {% endif %}
+                    <button type="button" class="event-meta-pill event-meta-cal event-meta-cal--dark js-add-to-cal"
+                      data-title="[Community] {{ event.title }}"
+                      data-date="{{ event.date }}"
+                      data-end-date="{{ event.endDate or '' }}"
+                      data-start-time="{{ event.startTime }}"
+                      data-end-time="{{ event.endTime }}"
+                      data-location="{{ event.location }}"
+                      data-description="Hosted by {{ event.hostOrg or 'Community Partner' }} (not an official ISC2 Tampa Bay event). {{ event.description or '' }} Listed for awareness only; not necessarily an endorsement, and the host may or may not be affiliated with the ISC2 Tampa Bay Chapter.">
+                      + Calendar
+                    </button>
+                  </div>
+                  {% if event.registerUrl or event.url %}
+                    <a href="{{ event.registerUrl or event.url }}" target="_blank" rel="noopener" class="external-register-btn">Register with External Host ↗</a>
+                  {% endif %}
+                </div>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="community-empty">No community events are listed right now. Check back soon.</p>
+      {% endif %}
+
+      <p class="events-footer-note">
+        Looking for our own meetings? See the <a href="/events/">chapter events calendar</a>. You can also <a href="/api/calendar.ics?feed=community">subscribe to the community calendar (.ics)</a>.
+      </p>
+    </div>
+  </section>

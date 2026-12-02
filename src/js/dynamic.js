@@ -624,7 +624,8 @@
         .filter((e) => isFuture(e.date))
         .sort((a, b) => a.date.localeCompare(b.date));
       const officialUpcoming = allUpcoming.filter((e) => !e.is_external && !e.isExternal);
-      const externalUpcoming = allUpcoming.filter((e) => e.is_external || e.isExternal);
+      // Community events stay on the Community Calendar unless opted in to the home page
+      const externalUpcoming = allUpcoming.filter((e) => (e.is_external || e.isExternal) && (e.show_on_home || e.showOnHome));
       const secondary = [...officialUpcoming.slice(1), ...externalUpcoming].sort((a, b) => a.date.localeCompare(b.date));
 
       container.replaceChildren();
@@ -889,7 +890,8 @@
       const general = (updates || []).filter((u) => u.level !== 'critical');
       const allUpcoming = (events || []).filter((e) => isFuture(e.date)).sort((a, b) => a.date.localeCompare(b.date));
       const officialUpcoming = allUpcoming.filter((e) => !e.is_external && !e.isExternal);
-      const externalUpcoming = allUpcoming.filter((e) => e.is_external || e.isExternal);
+      // Community events stay on the Community Calendar unless opted in to the home page
+      const externalUpcoming = allUpcoming.filter((e) => (e.is_external || e.isExternal) && (e.show_on_home || e.showOnHome));
       const secondary = [...officialUpcoming.slice(1), ...externalUpcoming].sort((a, b) => a.date.localeCompare(b.date));
 
       if (!general.length && !secondary.length) {
@@ -1274,10 +1276,9 @@
       const chapterUpcoming = events
         .filter((e) => isFuture(e.date) && !e.is_external && !e.isExternal)
         .sort((a, b) => a.date.localeCompare(b.date));
-      const communityUpcoming = events
-        .filter((e) => isFuture(e.date) && (e.is_external || e.isExternal))
-        .sort((a, b) => a.date.localeCompare(b.date));
-      const past = events.filter((e) => !isFuture(e.date)).sort((a, b) => b.date.localeCompare(a.date));
+      const past = events
+        .filter((e) => !isFuture(e.date) && !e.is_external && !e.isExternal)
+        .sort((a, b) => b.date.localeCompare(a.date));
 
       container.replaceChildren();
 
@@ -1289,15 +1290,16 @@
         container.appendChild(wrap);
       }
 
-      if (communityUpcoming.length) {
-        const block = el('div', { className: 'community-events-block' },
-          el('span', { className: 'section-label', style: 'display:block;text-align:center;margin-top:48px;' }, 'Sister Groups & Partners'),
-          el('h3', { className: 'events-section-heading', style: 'margin-top:0;margin-bottom:8px;' }, 'Around the Tampa Bay Community'),
-          el('p', { className: 'community-events-note' }, 'External events are listed for awareness only. A listing is not necessarily an endorsement, and hosts may or may not be affiliated with the ISC2 Tampa Bay Chapter. Please confirm dates, cost, and registration details with the host.'),
-          ...communityUpcoming.map(buildExternalEventCard)
-        );
-        container.appendChild(block);
-      }
+      container.appendChild(
+        el('div', { className: 'community-cal-callout' },
+          el('div', null,
+            el('span', { className: 'section-label' }, 'Sister Groups & Partners'),
+            el('h3', null, 'Looking for other local security events?'),
+            el('p', null, 'Meetups, conferences, and trainings hosted by other Tampa Bay groups are on our separate Community Calendar.')
+          ),
+          el('a', { href: '/events/community/', className: 'btn btn-outline' }, 'Community Calendar →')
+        )
+      );
 
       if (past.length) {
         container.appendChild(el('span', { className: 'section-label', style: 'display:block;text-align:center;margin-top:48px;' }, 'Archive'));
@@ -1311,6 +1313,35 @@
           el('a', { href: linkedinUrl, target: '_blank', rel: 'noopener' }, 'LinkedIn'),
           ' for the latest announcements, or ',
           el('a', { href: '/api/calendar.ics' }, 'subscribe to our chapter calendar (.ics)'),
+          '. Events from other groups are on the ',
+          el('a', { href: '/events/community/' }, 'Community Calendar'),
+          '.'
+        )
+      );
+    } catch { /* keep static fallback */ }
+  }
+
+  // ── Community Calendar (events hosted by other groups) ──
+  async function loadCommunityPage() {
+    const container = document.getElementById('community-events-dynamic');
+    if (!container) return;
+
+    try {
+      const events = await getEvents();
+      const upcoming = events
+        .filter((e) => isFuture(e.date) && (e.is_external || e.isExternal))
+        .sort((a, b) => a.date.localeCompare(b.date));
+
+      container.replaceChildren(
+        el('p', { className: 'community-events-note' }, 'These events are hosted by other organizations, not the ISC2 Tampa Bay Chapter. They are listed for awareness only. A listing is not necessarily an endorsement, and hosts may or may not be affiliated with our chapter. Please confirm dates, cost, and registration details with the host.'),
+        upcoming.length
+          ? el('div', { className: 'community-events-block' }, ...upcoming.map(buildExternalEventCard))
+          : el('p', { className: 'community-empty' }, 'No community events are listed right now. Check back soon.'),
+        el('p', { className: 'events-footer-note' },
+          'Looking for our own meetings? See the ',
+          el('a', { href: '/events/' }, 'chapter events calendar'),
+          '. You can also ',
+          el('a', { href: '/api/calendar.ics?feed=community' }, 'subscribe to the community calendar (.ics)'),
           '.'
         )
       );
@@ -1628,6 +1659,7 @@
       loadHomeUpdates(),
       loadUpdatesPage(),
       loadEventsPage(),
+      loadCommunityPage(),
       loadResourcesPage(),
       loadAnnualSponsors(),
       loadVolunteerPage()

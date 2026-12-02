@@ -341,6 +341,7 @@ function showBulkEditForm() {
       read: asText
     },
     { key: 'is_external', label: 'External event', input: yesNo('Yes, hosted by another group', 'No, hosted by the chapter'), read: asBool },
+    { key: 'show_on_home', label: 'Community event on home page', input: yesNo('Show on home page', 'Community Calendar only'), read: asBool },
     { key: 'host_org', label: 'Hosting organization', input: text('Leave blank to clear'), read: asOptional },
     { key: 'cost', label: 'Cost', input: text('e.g. Free, $50. Leave blank to clear'), read: asOptional },
     { key: 'location', label: 'Location', input: text('Required'), read: asText },
@@ -426,6 +427,7 @@ function renderEvents() {
       ev.is_external
         ? el('span', { className: 'badge badge--amber' }, ev.host_org ? `Sister Group · ${ev.host_org}` : 'External Community Event')
         : el('span', { className: isUpcoming ? 'badge badge--green' : 'badge badge--muted' }, ev.type),
+      ev.is_external && ev.show_on_home ? el('span', { className: 'badge badge--green' }, 'On home page') : null,
       ev.cpe_credits ? el('span', { className: 'badge badge--green' }, ev.cpe_credits) : null,
       !ev.is_external ? el('span', { className: 'badge badge--navy' }, `${rsvpCount} ${rsvpCount === 1 ? 'RSVP' : 'RSVPs'}`) : null,
       el('span', { className: 'badge badge--navy' }, `${presCount} ${presCount === 1 ? 'Speaker/Talk' : 'Speakers/Talks'}`),
@@ -507,6 +509,7 @@ function showEventForm(id) {
   // On for new events, off for edits so fixing a typo does not re-announce
   const postToDiscordCb = el('input', { type: 'checkbox', checked: !ev });
   const isExternalCb = el('input', { type: 'checkbox', checked: Boolean(ev?.is_external) });
+  const showOnHomeCb = el('input', { type: 'checkbox', checked: Boolean(ev?.show_on_home) });
   const hostOrgInput = el('input', { name: 'hostOrg', value: ev?.host_org || '', placeholder: 'e.g. OWASP Tampa, DC813, WiCyS Tampa Bay' });
   const costInput = el('input', { name: 'cost', value: ev?.cost || '', placeholder: 'e.g. Free, $50, Varies, Unknown', list: 'event-cost-options' });
   const registerUrlInput = el('input', { name: 'registerUrl', type: 'url', value: ev?.register_url || '', placeholder: 'https://... (defaults to the External Event URL)' });
@@ -524,6 +527,10 @@ function showEventForm(id) {
     formRow(
       formGroup('Cost', costInput, '"Free" shows a green badge, "Varies" a blue badge, and a price an amber badge. Blank or "Unknown" shows "Cost unknown: check with host". You can add detail, e.g. "Varies by ticket type".'),
       formGroup('Registration URL (optional)', registerUrlInput, 'Used by the "Register with External Host" button.')
+    ),
+    el('div', { className: 'form-group' },
+      el('label', { className: 'form-checkbox' }, showOnHomeCb, 'Also feature on the home page'),
+      el('div', { className: 'form-hint' }, 'Community events always appear on the Community Calendar. Tick this to also list it on the home page.')
     )
   );
   externalFields.style.display = isExternalCb.checked ? '' : 'none';
@@ -921,6 +928,7 @@ function showEventForm(id) {
       autoPostUpdate: !id && autoPostUpdateCb.checked,
       postToDiscord: postToDiscordCb.checked && !hiddenCb.checked,
       isExternal: isExternalCb.checked,
+      showOnHome: isExternalCb.checked && showOnHomeCb.checked,
       hostOrg: isExternalCb.checked ? (hostOrgInput.value.trim() || null) : null,
       cost: isExternalCb.checked ? (costInput.value.trim() || null) : null,
       registerUrl: isExternalCb.checked ? (registerUrlInput.value.trim() || null) : null,

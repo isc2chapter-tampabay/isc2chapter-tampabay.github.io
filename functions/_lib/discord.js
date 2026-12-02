@@ -85,7 +85,7 @@ const link = (label, url) => (url ? `[${plain(label)}](${url})` : plain(label));
 
 export function buildEventMessage(ev, origin) {
   const isExt = Boolean(ev.is_external);
-  const eventsPage = `${origin}/events/`;
+  const eventsPage = isExt ? `${origin}/events/community/` : `${origin}/events/`;
   const location = String(ev.location || "").trim();
   const mapUrl = location && !/^tba\b/i.test(location)
     ? absolute(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(location)}`)
