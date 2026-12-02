@@ -109,7 +109,8 @@ module.exports = function (eleventyConfig) {
 
   eleventyConfig.addFilter("eventCost", (event) => {
     const cost = (event.cost || "").trim();
-    if (!cost) return { kind: "unknown", label: "Cost: check with host" };
+    if (!cost || /^(unknown|tba|tbd)\b/i.test(cost)) return { kind: "unknown", label: "Cost unknown: check with host" };
+    if (/^var(ies|ied|iable)\b/i.test(cost)) return { kind: "varies", label: `Cost ${cost.charAt(0).toLowerCase() + cost.slice(1)}` };
     return /^free\b/i.test(cost)
       ? { kind: "free", label: cost.replace(/^free/i, "FREE") }
       : { kind: "paid", label: `Cost: ${cost}` };
