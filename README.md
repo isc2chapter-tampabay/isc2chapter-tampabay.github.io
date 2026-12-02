@@ -79,6 +79,7 @@ Bindings and non-secret variables are in `wrangler.toml`. These secrets are set 
 | `MAILCHIMP_API_KEY`, `MAILCHIMP_LIST_ID`, `MAILCHIMP_SERVER_PREFIX` | Newsletter signup |
 | `DISCORD_WEBHOOK_URL` | Optional. Discord channel webhook used by the "Post this event to the chapter Discord" option in admin |
 | `DISCORD_WEBHOOK_URL_2` | Optional. A second Discord channel webhook that receives the same post |
+| `OFFICER_DISCORD_WEBHOOK_URL` | Optional. Private officers-only Discord channel webhook. Alerted when a new sponsor inquiry arrives (organization and tier only) |
 
 GitHub Actions also needs `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. Never commit secrets.
 

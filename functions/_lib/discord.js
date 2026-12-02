@@ -187,3 +187,18 @@ export async function postEventToDiscord(env, ev, origin) {
   if (sent === results.length) return "posted";
   return sent ? "partial" : "failed";
 }
+
+// Private officer alert for a new sponsor inquiry. Only the organization and
+// tier are sent; contact details stay in admin. Uses its own webhook so it can
+// never reach the public announcement channels. Never throws.
+export async function notifyOfficersOfSponsorInquiry(env, { company, tier }, origin) {
+  const webhook = String(env.OFFICER_DISCORD_WEBHOOK_URL || "").trim();
+  if (!WEBHOOK_RE.test(webhook)) return "not_configured";
+  const tierLabel = { sustaining: "Sustaining Partner", supporter: "Supporter", not_sure: "Not sure yet" }[tier] || "Not sure yet";
+  const body = JSON.stringify({
+    username: "ISC2 Tampa Bay Website",
+    allowed_mentions: { parse: [] },
+    content: `New sponsor inquiry from **${plain(clip(company, 120))}** (${tierLabel}). [Open Sponsor Inquiries in admin](${origin}/admin/)`,
+  });
+  return (await sendToWebhook(webhook, body)) ? "posted" : "failed";
+}

@@ -2,6 +2,7 @@
 // POST is public (Turnstile protected). GET, PUT, DELETE require Cloudflare Access auth.
 
 import { FormError, textField, emailField, readForm, verifyPublicForm, formResponse } from "../_lib/forms.js";
+import { notifyOfficersOfSponsorInquiry } from "../_lib/discord.js";
 
 const TIERS = ["sustaining", "supporter", "not_sure"];
 const STATUSES = ["new", "contacted", "archived"];
@@ -33,10 +34,16 @@ export async function onRequestPost(context) {
     const message = textField(body.message, "Message", 2000) || null;
     await verifyPublicForm(context, body, email);
     // A repeat submission never overwrites an open inquiry from the same address
-    await DB.prepare(`INSERT INTO sponsor_inquiries (id, company, name, email, phone, tier, message)
+    const result = await DB.prepare(`INSERT INTO sponsor_inquiries (id, company, name, email, phone, tier, message)
       SELECT ?, ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (
         SELECT 1 FROM sponsor_inquiries WHERE email = ? AND status IN ('new', 'contacted'))`)
       .bind(crypto.randomUUID(), company, name, email, phone, tier, message, email).run();
+    // Alert officers only for a new inquiry, without delaying the response
+    if (result?.meta?.changes) {
+      const alert = notifyOfficersOfSponsorInquiry(context.env, { company, tier }, new URL(context.request.url).origin);
+      if (typeof context.waitUntil === "function") context.waitUntil(alert);
+      else await alert;
+    }
     return Response.json({ ok: true, message: "Thank you for your interest in sponsoring the chapter. A chapter officer will contact you soon. If you already sent an inquiry, it is unchanged." });
   });
 }
